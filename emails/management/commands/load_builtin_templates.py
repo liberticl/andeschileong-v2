@@ -121,6 +121,17 @@ BUILTINS = {
 }
 
 
+def _strip_leading_comment(body):
+    """Quita el bloque {% comment %} inicial de un cuerpo semilla."""
+    stripped = body.lstrip()
+    if not stripped.startswith('{% comment %}'):
+        return body
+    end = stripped.find('{% endcomment %}')
+    if end == -1:
+        return body
+    return stripped[end + len('{% endcomment %}'):].lstrip('\n')
+
+
 class Command(BaseCommand):
     help = 'Carga las plantillas incluidas en emails/builtins/ en la base.'
 
@@ -146,6 +157,9 @@ class Command(BaseCommand):
                 continue
 
             body = body_path.read_text(encoding='utf-8')
+            # El comentario inicial del archivo es guía para quien lo lee en
+            # el repo, no para quien edita la plantilla en la intranet.
+            body = _strip_leading_comment(body)
             defaults = {
                 'name': meta['name'],
                 'description': meta['description'],

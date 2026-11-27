@@ -1,87 +1,143 @@
-{% extends 'base.html' %}
+{% extends 'intranet_base.html' %}
 
-{% block content %}
+{% block extra_head %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/simplemde/latest/simplemde.min.css">
 <style>
+    /* El editor de Markdown se alinea con el resto de los campos. */
     .CodeMirror,
     .CodeMirror-scroll {
-        min-height: 400px;
-        border-radius: 0 0 10px 10px;
+        min-height: 380px;
+        border-radius: 0 0 var(--mc-radius-sm) var(--mc-radius-sm);
         font-family: Consolas, monospace;
+        font-size: 0.9rem;
+        border-color: #cdd3e0;
     }
 
     .editor-toolbar {
-        background-color: #f8f9fa;
-        border-radius: 10px 10px 0 0;
+        background-color: #fafbfc;
+        border-radius: var(--mc-radius-sm) var(--mc-radius-sm) 0 0;
+        border: 1px solid #cdd3e0;
         border-bottom: none;
     }
+
+    .CodeMirror-focused {
+        border-color: var(--mc-blue);
+    }
 </style>
+{% endblock %}
 
-<div class="container mt-3 pt-3 mb-3">
-    <div class="row mb-3">
-        <div class="col-12">
-            <h2 style="font-family: 'Urbanist', sans-serif; font-weight: 700;">
-                {% if object %}EDITAR ESTUDIO{% else %}NUEVO ESTUDIO{% endif %}
-            </h2>
-        </div>
-    </div>
+{% block page_class %}mc-page--mid{% endblock %}
+{% block title_icon %}fa-bar-chart{% endblock %}
+{% block title %}{% if object %}Editar estudio{% else %}Nuevo estudio{% endif %}{% endblock %}
+{% block subtitle %}
+    {% if object %}Los cambios se publican al guardar.{% else %}Se publica en la sección Estudios del sitio.{% endif %}
+{% endblock %}
 
-    <div class="mt-5">
-        <form method="post" enctype="multipart/form-data" id="estudio-form">
-            {% csrf_token %}
-            <div class="row g-3 text-start">
-                <div class="col-md-8">
-                    <label class="form-label fw-bold w-100">{{ form.title.label }}</label>
-                    {{ form.title }}
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label fw-bold w-100">{{ form.date.label }}</label>
-                    {{ form.date }}
-                </div>
+{% block head_actions %}
+<a class="mc-btn mc-btn--quiet mc-btn--sm" href="{% url 'hugo_estudio_list' %}">
+    <i class="fa fa-arrow-left"></i>Actividades
+</a>
+{% endblock %}
 
-                <div class="col-md-12 mt-3">
-                    <label class="form-label fw-bold mb-0 w-100">{{ form.description.label }}</label>
-                    <small class="text-secondary d-block mb-2 w-100" style="line-height: 1.2;">{{ form.description.help_text }}</small>
-                    {{ form.description }}
-                </div>
+{% block content_body %}
 
-                <div class="col-md-6 mt-3">
-                    <label class="form-label fw-bold mb-0 w-100">{{ form.featured_image.label }}</label>
-                    <small class="text-secondary d-block mb-2 w-100" style="line-height: 1.2;">{{ form.featured_image.help_text }}</small>
-                    {{ form.featured_image }}
-                </div>
+{% if form.errors %}
+<div class="mc-alert mc-alert--error">
+    <span class="mc-alert__title">Revisa el formulario</span>
+    <ul>
+        {% for field, errors in form.errors.items %}
+            {% for error in errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
 
-                <div class="col-12 mt-3">
-                    <div class="form-check">
-                        {{ form.is_published }}
-                        <label class="form-check-label fw-bold" for="{{ form.is_published.id_for_label }}">
+<form method="post" enctype="multipart/form-data" id="estudio-form">
+    {% csrf_token %}
+
+    <div class="mc-panel">
+        <div class="mc-panel__body">
+
+            <!-- Identificación -->
+            <div class="mc-field">
+                <label for="{{ form.title.id_for_label }}" class="mc-label">
+                    {{ form.title.label }}
+                </label>
+                {{ form.title }}
+            </div>
+
+            <div class="mc-field">
+                <label for="{{ form.date.id_for_label }}" class="mc-label">
+                    {{ form.date.label }}
+                </label>
+                {{ form.date }}
+            </div>
+
+            <div class="mc-field">
+                <label for="{{ form.description.id_for_label }}" class="mc-label">
+                    {{ form.description.label }}
+                </label>
+                {{ form.description }}
+                <span class="mc-help">{{ form.description.help_text }}</span>
+            </div>
+
+            <div class="mc-field">
+                <label for="{{ form.featured_image.id_for_label }}" class="mc-label">
+                    {{ form.featured_image.label }}
+                </label>
+                {{ form.featured_image }}
+                <span class="mc-help">{{ form.featured_image.help_text }}</span>
+            </div>
+
+            <!-- Estado -->
+            <div class="mc-field">
+                <div class="mc-check">
+                    {{ form.is_published }}
+                    <div>
+                        <label class="mc-check__label" for="{{ form.is_published.id_for_label }}">
                             {{ form.is_published.label }}
                         </label>
-                        <small class="text-secondary d-block">Desmarca para guardar como borrador (no se muestra al público)</small>
+                        <span class="mc-check__help">
+                            Desmarca para guardar como borrador: el público no lo verá.
+                        </span>
                     </div>
                 </div>
-
-                <div class="col-12 mt-4">
-                    <label class="form-label fw-bold mb-3">{{ form.content.label }}</label>
-                    {{ form.content }}
-                </div>
             </div>
 
-            <div class="text-end pt-3 pb-5">
-                <button type="button" class="btn btn-lg px-5 shadow-sm" onclick="window.location.href='{% url 'hugo_estudio_list' %}'">Cancelar</button>
+            <!-- Contenido -->
+            <div class="mc-field">
+                <label for="{{ form.content.id_for_label }}" class="mc-label">
+                    {{ form.content.label }}
+                </label>
+                {{ form.content }}
+            </div>
+
+        </div>
+
+        <div class="mc-panel__head"
+             style="border-top: 1px solid var(--mc-hairline); border-bottom: none;">
+            <div class="mc-actions">
+                <button type="submit" class="mc-btn mc-btn--primary">
+                    <i class="fa fa-save"></i>Guardar
+                </button>
                 {% if object %}
-                <button type="button" class="btn btn-lg px-5 shadow-sm btn-outline-secondary me-2" id="preview-btn">
-                    <i class="fa fa-eye me-2"></i> Previsualizar
+                <button type="button" class="mc-btn mc-btn--ghost" id="preview-btn">
+                    <i class="fa fa-eye"></i>Previsualizar
                 </button>
                 {% endif %}
-                <button type="submit" class="btn btn-lg px-5 shadow-sm">
-                    <i class="fa fa-save me-2"></i> Guardar
-                </button>
+                <a class="mc-btn mc-btn--quiet" href="{% url 'hugo_estudio_list' %}">
+                    Cancelar
+                </a>
             </div>
-        </form>
+        </div>
     </div>
-</div>
+</form>
 
+{% endblock %}
+
+{% block scripts %}
 <script src="https://cdn.jsdelivr.net/simplemde/latest/simplemde.min.js"></script>
 <script>
     document.addEventListener("DOMContentLoaded", function () {
@@ -99,7 +155,7 @@
         var previewBtn = document.getElementById("preview-btn");
         if (previewBtn) {
             previewBtn.addEventListener("click", function () {
-                var form = document.getElementById("estudio-form");
+                var form = document.getElementById("activity-form");
                 var hiddenInput = document.createElement("input");
                 hiddenInput.type = "hidden";
                 hiddenInput.name = "preview";

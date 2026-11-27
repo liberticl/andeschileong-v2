@@ -1,21 +1,48 @@
-{% extends "base.html" %}
+{% extends 'intranet_base.html' %}
 
-{% block content %}
-<div class="container mt-5 pt-5 mb-5" style="max-width: 600px;">
-    <h3 class="ac-title ac-title--danger">Rechazar Solicitud</h3>
-    <hr>
-    <p>Solicitud de: <strong>{{ request_obj.first_name }} {{ request_obj.last_name }}</strong> ({{ request_obj.email }})</p>
-    <form method="post">
-        {% csrf_token %}
-        <div class="mb-3">
-            <label for="id_reason" class="form-label">Motivo del rechazo</label>
-            <textarea name="reason" id="id_reason" class="form-control" rows="4"
-                      placeholder="Indica el motivo del rechazo...">{{ form.reason.value|default:'' }}</textarea>
+{% block page_class %}mc-page--narrow{% endblock %}
+{% block title_icon %}fa-times-circle-o{% endblock %}
+{% block title %}Rechazar solicitud{% endblock %}
+{% block subtitle %}
+    {{ request_obj.first_name }} {{ request_obj.last_name }} · {{ request_obj.email }}
+{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--quiet mc-btn--sm"
+   href="{% url 'hugo_registration_request_detail' request_obj.pk %}">
+    <i class="fa fa-arrow-left"></i>Volver
+</a>
+{% endblock %}
+
+{% block content_body %}
+<div class="mc-panel">
+    <div class="mc-panel__body">
+        <div class="mc-alert mc-alert--info">
+            <span class="mc-alert__title">
+                <i class="fa fa-info-circle"></i>Se le escribe a la persona
+            </span>
+            El motivo se envía en el correo de rechazo. Escribe algo que la
+            persona pueda corregir o entender.
         </div>
-        <div class="ac-btn-group">
-            <button type="submit" class="btn ac-btn-danger">Rechazar solicitud</button>
-            <a href="{% url 'hugo_registration_request_detail' request_obj.pk %}" class="btn btn-outline-secondary">Cancelar</a>
-        </div>
-    </form>
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="mc-field">
+                <label for="id_reason" class="mc-label">Motivo del rechazo</label>
+                <textarea name="reason" id="id_reason" class="mc-textarea" rows="5"
+                          placeholder="Indica el motivo del rechazo...">{{ form.reason.value|default:'' }}</textarea>
+            </div>
+
+            <div class="mc-actions">
+                <button type="submit" class="mc-btn mc-btn--danger">
+                    <i class="fa fa-times"></i>Rechazar solicitud
+                </button>
+                <a class="mc-btn mc-btn--quiet"
+                   href="{% url 'hugo_registration_request_detail' request_obj.pk %}">
+                    Cancelar
+                </a>
+            </div>
+        </form>
+    </div>
 </div>
 {% endblock %}

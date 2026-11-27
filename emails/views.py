@@ -11,8 +11,10 @@ from django.utils import timezone
 
 from .models import EmailLog, EmailTemplate, RecipientList, SenderAccount
 from .forms import ComposeEmailForm, RecipientListForm
+from .template_forms import EmailTemplateForm
 from .rendering import render_email_html
 from .tasks import send_batch_task, retry_failed_batch
+from accounts.models import Account, Organization
 
 
 logger = logging.getLogger(__name__)
@@ -70,15 +72,33 @@ def compose_email(request):
     else:
         form = ComposeEmailForm()
 
+    # Conteos para mostrar cuántos destinatarios hay antes de elegir:
+    # el staff ve a quién va a llegar sin adivinar.
+    org_counts = {}
+    for org in Organization.objects.filter(is_active=True):
+        org_counts[str(org.pk)] = org.users.filter(is_active=True).count()
+
+    # El conteo real de cada listado es el largo de su lista JSON.
+    list_counts = {
+        rl.pk: len(rl.recipients or [])
+        for rl in RecipientList.objects.all()
+    }
+
+    active_templates = EmailTemplate.objects.filter(is_active=True).order_by('name')
+
     return render(request, 'emails/compose.html', {
         'form': form,
-        'templates': EmailTemplate.objects.filter(is_active=True).order_by('name'),
+        'templates': active_templates,
+        'all_active_count': Account.objects.filter(is_active=True).count(),
+        'org_counts': json.dumps(org_counts),
+        'list_counts': json.dumps(list_counts),
         'template_meta': json.dumps({
             t.slug: {
                 'subject': t.subject_default,
                 'description': t.description,
+                'name': t.name,
             }
-            for t in EmailTemplate.objects.filter(is_active=True)
+            for t in active_templates
         }, ensure_ascii=False),
     })
 
@@ -104,8 +124,7 @@ def email_preview(request):
         'subject': subject,
         'message': request.POST.get('message', ''),
     }
-    context.update(form.get_template_context() if form.is_valid()
-                   else template.default_context())
+    context.update(form.get_template_context())
 
     try:
         html = render_email_html(template, context)
@@ -114,7 +133,32 @@ def email_preview(request):
         return JsonResponse(
             {'error': 'No se pudo renderizar la plantilla.'}, status=400)
 
-    return JsonResponse({'html': html})
+    return JsonResponse({
+        'html': html,
+        'missing': missing_required_fields(form),
+    })
+
+
+def missing_required_fields(form):
+    """Variables obligatorias de la plantilla que siguen vacías.
+
+    La vista previa la usa para mostrar qué falta completar, sin
+    bloquear el envío: el formulario valida al enviar.
+    """
+    template = form.selected_template
+    if template is None:
+        return []
+
+    missing = []
+    for variable in template.variables or []:
+        name = variable.get('name')
+        if not name or not variable.get('required'):
+            continue
+        field_name = form.field_name(template.slug, name)
+        value = form.data.get(field_name)
+        if value is None or not str(value).strip():
+            missing.append(variable.get('label') or name)
+    return missing
 
 
 @user_passes_test(staff_required, login_url='/login/')
@@ -122,6 +166,37 @@ def recipient_lists(request):
     """Listado de receptores guardados."""
     lists = RecipientList.objects.all().order_by('name')
     return render(request, 'emails/recipient_lists.html', {'lists': lists})
+
+
+@user_passes_test(staff_required, login_url='/login/')
+def email_templates(request):
+    """Catálogo de plantillas de correo."""
+    templates = EmailTemplate.objects.all().order_by('name')
+    return render(request, 'emails/template_list.html', {
+        'templates': templates,
+    })
+
+
+@user_passes_test(staff_required, login_url='/login/')
+def email_template_edit(request, pk=None):
+    """Alta o edición de una plantilla de correo."""
+    instance = EmailTemplate.objects.filter(pk=pk).first() if pk else None
+
+    if request.method == 'POST':
+        form = EmailTemplateForm(request.POST, instance=instance)
+        if form.is_valid():
+            template = form.save()
+            messages.success(
+                request,
+                f'Plantilla "{template.name}" guardada.')
+            return redirect('email_templates')
+    else:
+        form = EmailTemplateForm(instance=instance)
+
+    return render(request, 'emails/template_edit.html', {
+        'form': form,
+        'instance': instance,
+    })
 
 
 @user_passes_test(staff_required, login_url='/login/')
@@ -219,6 +294,7 @@ def email_log_detail(request, batch_id):
         'preview_html': preview_html,
         'preview_body': preview_body,
         'preview_subject': preview_subject,
+        'first_log': first_log,
     })
 
 

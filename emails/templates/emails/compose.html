@@ -1,289 +1,417 @@
-{% extends 'base.html' %}
+{% extends 'emails/base_mail.html' %}
 
-{% block content %}
-<div class="container mt-5 pt-5 mb-5">
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex align-items-center justify-content-between">
-                <div>
-                    <h1 style="font-family: 'Urbanist', sans-serif; font-weight: 700; font-size: 1.8rem;">
-                        <i class="fa fa-envelope-o me-2"></i>Enviar Correo
-                    </h1>
-                    <p class="text-muted mb-0">Envía correos a usuarios o listas externas</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <a href="{% url 'email_recipient_lists' %}" class="btn btn-outline-secondary btn-sm">
-                        <i class="fa fa-list me-1"></i>Listados
-                    </a>
-                    <a href="{% url 'email_logs' %}" class="btn btn-outline-secondary btn-sm">
-                        <i class="fa fa-history me-1"></i>Historial
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
+{% block page_class %}mc-page--wide{% endblock %}
+{% block title_icon %}fa-paper-plane{% endblock %}
+{% block title %}Enviar correo{% endblock %}
+{% block subtitle %}Arma el envío y previsualízalo antes de mandarlo.{% endblock %}
+{% block nav %}compose{% endblock %}
 
-    {% if messages %}
-    {% for message in messages %}
-    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    {% endfor %}
-    {% endif %}
+{% block head_actions %}
+<a class="mc-btn mc-btn--ghost mc-btn--sm" href="{% url 'email_recipient_lists' %}">
+    <i class="fa fa-list"></i>Usar un listado
+</a>
+{% endblock %}
 
-    <div class="row justify-content-center">
-        <div class="col-md-12">
-            <div class="card shadow-sm border-0" style="border-radius: 15px;">
-                <div class="card-body p-4">
-                    <form method="post" id="compose-form">
-                        {% csrf_token %}
+{% block mail_content %}
 
-                        {% if form.errors %}
-                        <div class="alert alert-danger">
-                            <strong>Corrige los siguientes errores:</strong>
-                            <ul class="mb-0 mt-1">
-                            {% for field, errors in form.errors.items %}
-                                {% for error in errors %}
-                                <li>{{ error }}</li>
-                                {% endfor %}
-                            {% endfor %}
-                            </ul>
-                        </div>
-                        {% endif %}
+{% if messages %}
+{% for message in messages %}
+<div class="mc-alert mc-alert--info">{{ message }}</div>
+{% endfor %}
+{% endif %}
 
-                        <!-- Destinatarios -->
-                        <div class="mb-3">
-                            <label for="recipients-type" class="form-label fw-bold">
-                                Destinatarios
-                            </label>
-                            {{ form.recipients_type }}
-                        </div>
-
-                        <!-- Usuarios específicos -->
-                        <div class="mb-3" id="field-users" style="display: none;">
-                            <label class="form-label fw-bold">Seleccionar usuarios</label>
-                            {{ form.users }}
-                            <small class="text-muted"> mantén Ctrl/Cmd para seleccionar múltiples</small>
-                        </div>
-
-                        <!-- Organización -->
-                        <div class="mb-3" id="field-organization" style="display: none;">
-                            <label class="form-label fw-bold">Organización</label>
-                            {{ form.organization }}
-                        </div>
-
-                        <!-- Lista custom -->
-                        <div class="mb-3" id="field-custom" style="display: none;">
-                            <label class="form-label fw-bold">Lista de correos</label>
-                            {{ form.custom_emails }}
-                            {% if form.custom_emails.help_text %}
-                            <small class="form-text text-muted">{{ form.custom_emails.help_text }}</small>
-                            {% endif %}
-                        </div>
-
-                        <!-- Listado guardado -->
-                        <div class="mb-3" id="field-saved-list" style="display: none;">
-                            <label class="form-label fw-bold">Listado de receptores</label>
-                            {{ form.recipient_list }}
-                            {% if form.recipient_list.help_text %}
-                            <small class="form-text text-muted">{{ form.recipient_list.help_text }}</small>
-                            {% endif %}
-                            <div class="mt-2">
-                                <a href="{% url 'email_recipient_list_create' %}" class="btn btn-outline-secondary btn-sm">
-                                    <i class="fa fa-plus me-1"></i>Crear un listado
-                                </a>
-                            </div>
-                        </div>
-
-                        <!-- Nombre del lote -->
-                        <div class="mb-3">
-                            <label for="batch_label" class="form-label fw-bold">
-                                Nombre del lote
-                            </label>
-                            {{ form.batch_label }}
-                            {% if form.batch_label.help_text %}
-                            <small class="form-text text-muted">{{ form.batch_label.help_text }}</small>
-                            {% endif %}
-                        </div>
-
-                        <!-- Plantilla -->
-                        <div class="mb-3">
-                            <label for="template-select" class="form-label fw-bold">
-                                Plantilla
-                            </label>
-                            {{ form.template }}
-                            {% if form.template.help_text %}
-                            <small class="form-text text-muted">{{ form.template.help_text }}</small>
-                            {% endif %}
-                            <div id="template-description" class="form-text text-muted"></div>
-                        </div>
-
-                        <!-- Asunto -->
-                        <div class="mb-3">
-                            <label for="subject" class="form-label fw-bold">Asunto</label>
-                            {{ form.subject }}
-                        </div>
-
-                        <!-- Variables de la plantilla -->
-                        <div id="template-variables" style="display: none;">
-                            <hr class="my-4">
-                            <h6 class="fw-bold mb-3">Datos de la plantilla</h6>
-                            {% for group in form.template_variable_groups %}
-                            <div class="template-variable-group" data-slug="{{ group.slug }}" style="display: none;">
-                                {% for variable in group.variables %}
-                                <div class="mb-3">
-                                    <label for="{{ variable.field.id_for_label }}" class="form-label">
-                                        {{ variable.label }}
-                                    </label>
-                                    {{ variable.field }}
-                                    {% if variable.help_text %}
-                                    <small class="form-text text-muted">{{ variable.help_text }}</small>
-                                    {% endif %}
-                                </div>
-                                {% endfor %}
-                            </div>
-                            {% endfor %}
-                        </div>
-
-                        <!-- Mensaje (solo plantilla de texto libre) -->
-                        <div class="mb-4" id="field-message">
-                            <label for="message" class="form-label fw-bold">Mensaje</label>
-                            {{ form.message }}
-                            {% if form.message.help_text %}
-                            <small class="form-text text-muted">{{ form.message.help_text }}</small>
-                            {% endif %}
-                        </div>
-
-                        <!-- Preview -->
-                        <div class="mb-4" id="preview-section" style="display: none;">
-                            <label class="form-label fw-bold">Vista previa</label>
-                            <div class="border rounded p-3" style="background: #f8f9fa;">
-                                <iframe sandbox="" id="preview-frame" title="Vista previa del correo"
-                                        style="width: 100%; height: 700px; border: 0; border-radius: 8px; background: white;"></iframe>
-                            </div>
-                        </div>
-
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-outline-secondary"
-                                    id="preview-button" onclick="showPreview()">
-                                <i class="fa fa-eye me-1"></i>Vista previa
-                            </button>
-                            <button type="submit" class="btn btn-primary"
-                                    onclick="return confirm('¿Enviar correo a los destinatarios seleccionados?')">
-                                <i class="fa fa-paper-plane me-1"></i>Enviar
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
+{% if form.errors %}
+<div class="mc-alert mc-alert--error">
+    <span class="mc-alert__title">Faltan datos para enviar</span>
+    <ul>
+        {% for field, errors in form.errors.items %}
+            {% for error in errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
 </div>
+{% endif %}
+
+<form method="post" id="compose-form" class="mc-compose">
+    {% csrf_token %}
+
+    <!-- ============ Columna de trabajo ============ -->
+    <div class="mc-compose__main">
+
+        <div class="mc-panel">
+
+            <!-- Paso 1: destinatarios -->
+            <section class="mc-step">
+                <div class="mc-step__head">
+                    <span class="mc-step__num">1</span>
+                    <h2 class="mc-step__title">A quién</h2>
+                </div>
+
+                <div class="mc-field">
+                    <label for="{{ form.recipients_type.id_for_label }}" class="mc-label">
+                        Destinatarios
+                    </label>
+                    {{ form.recipients_type }}
+                </div>
+
+                <div class="mc-field mc-hidden" id="field-users">
+                    <label for="{{ form.users.id_for_label }}" class="mc-label">
+                        Seleccionar usuarios
+                    </label>
+                    {{ form.users }}
+                    <span class="mc-help">Mantén Ctrl o Cmd para elegir varios.</span>
+                </div>
+
+                <div class="mc-field mc-hidden" id="field-organization">
+                    <label for="{{ form.organization.id_for_label }}" class="mc-label">
+                        Organización
+                    </label>
+                    {{ form.organization }}
+                </div>
+
+                <div class="mc-field mc-hidden" id="field-custom">
+                    <label for="{{ form.custom_emails.id_for_label }}" class="mc-label">
+                        Lista de correos
+                    </label>
+                    {{ form.custom_emails }}
+                    <span class="mc-help">
+                        Un correo por línea. Opcionalmente el nombre después de
+                        una coma.
+                    </span>
+                </div>
+
+                <div class="mc-field mc-hidden" id="field-saved-list">
+                    <label for="{{ form.recipient_list.id_for_label }}" class="mc-label">
+                        Listado de receptores
+                    </label>
+                    {{ form.recipient_list }}
+                    <span class="mc-help">
+                        <a href="{% url 'email_recipient_list_create' %}">Crear un listado nuevo</a>
+                    </span>
+                </div>
+
+                <div class="mc-counter" id="recipient-counter" style="display: none;">
+                    <span class="mc-counter__num" id="recipient-count">0</span>
+                    <span id="recipient-count-label">destinatarios</span>
+                </div>
+            </section>
+
+            <!-- Paso 2: contenido -->
+            <section class="mc-step">
+                <div class="mc-step__head">
+                    <span class="mc-step__num">2</span>
+                    <h2 class="mc-step__title">Qué se envía</h2>
+                </div>
+
+                <div class="mc-field">
+                    <label for="{{ form.template.id_for_label }}" class="mc-label">
+                        Plantilla
+                    </label>
+                    {{ form.template }}
+                    <span class="mc-help" id="template-description"></span>
+                </div>
+
+                <!-- Variables de la plantilla -->
+                <div class="mc-vars mc-hidden" id="template-variables">
+                    <p class="mc-vars__title">
+                        <i class="fa fa-sliders"></i>Datos de la plantilla
+                    </p>
+                    <div class="mc-vars__grid">
+                        {% for group in form.template_variable_groups %}
+                        <div class="template-variable-group" data-slug="{{ group.slug }}"
+                             style="display: none;">
+                            {% for variable in group.variables %}
+                            <div class="mc-field">
+                                <label for="{{ variable.field.id_for_label }}" class="mc-label">
+                                    {{ variable.label }}
+                                    {% if variable.field.required %}<span style="color: var(--mc-err);">*</span>{% endif %}
+                                </label>
+                                {{ variable.field }}
+                                {% if variable.help_text %}
+                                <span class="mc-help">{{ variable.help_text }}</span>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="mc-field">
+                    <label for="{{ form.subject.id_for_label }}" class="mc-label">
+                        Asunto
+                    </label>
+                    {{ form.subject }}
+                </div>
+
+                <!-- Mensaje libre: solo para la plantilla de texto libre -->
+                <div class="mc-field" id="field-message">
+                    <label for="{{ form.message.id_for_label }}" class="mc-label">
+                        Mensaje
+                    </label>
+                    {{ form.message }}
+                    <span class="mc-help">
+                        Se envía como HTML. Solo se usa con la plantilla
+                        "Texto libre".
+                    </span>
+                </div>
+            </section>
+
+            <!-- Paso 3: envío -->
+            <section class="mc-step">
+                <div class="mc-step__head">
+                    <span class="mc-step__num">3</span>
+                    <h2 class="mc-step__title">Envío</h2>
+                </div>
+
+                <div class="mc-field">
+                    <label for="{{ form.batch_label.id_for_label }}" class="mc-label">
+                        Nombre del lote
+                    </label>
+                    {{ form.batch_label }}
+                    <span class="mc-help">
+                        Sirve para encontrar este envío en el historial.
+                    </span>
+                </div>
+
+                <div class="mc-actions" style="margin-top: 22px;">
+                    <button type="submit" class="mc-btn mc-btn--primary" id="send-button"
+                            onclick="return confirm('¿Enviar el correo a los destinatarios seleccionados?')">
+                        <i class="fa fa-paper-plane"></i>Enviar ahora
+                    </button>
+                    <button type="button" class="mc-btn mc-btn--quiet" id="refresh-preview">
+                        <i class="fa fa-refresh"></i>Actualizar vista previa
+                    </button>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- ============ Columna de previsualización ============ -->
+    <aside class="mc-compose__aside">
+        <div class="mc-preview">
+            <div class="mc-preview__bar">
+                <span class="mc-preview__label">
+                    <i class="fa fa-eye"></i>Vista previa
+                </span>
+                <span id="preview-status">Se actualiza sola</span>
+            </div>
+            <iframe class="mc-preview__frame" id="preview-frame" sandbox=""
+                    title="Vista previa del correo"></iframe>
+        </div>
+
+        <div class="mc-panel" style="margin-top: 18px;">
+            <div class="mc-panel__head">
+                <h2 class="mc-panel__title">
+                    <i class="fa fa-info-circle"></i>Cómo va
+                </h2>
+            </div>
+            <div class="mc-panel__body">
+                <div class="mc-facts">
+                    <div class="mc-facts__row">
+                        <span class="mc-facts__key">Plantilla</span>
+                        <span class="mc-facts__val" id="fact-template">—</span>
+                    </div>
+                    <div class="mc-facts__row">
+                        <span class="mc-facts__key">Campos por completar</span>
+                        <span class="mc-facts__val" id="fact-missing">—</span>
+                    </div>
+                    <div class="mc-facts__row">
+                        <span class="mc-facts__key">Asunto</span>
+                        <span class="mc-facts__val" id="fact-subject">—</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+</form>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
+(function () {
+    const form = document.getElementById('compose-form');
     const typeSelect = document.getElementById('recipients-type');
-    const sections = {
-        'individual': document.getElementById('field-users'),
-        'all_active': null,
-        'organization': document.getElementById('field-organization'),
-        'custom_list': document.getElementById('field-custom'),
-        'saved_list': document.getElementById('field-saved-list'),
-    };
-
-    function toggleFields() {
-        Object.values(sections).forEach(el => {
-            if (el) el.style.display = 'none';
-        });
-        const selected = typeSelect.value;
-        if (sections[selected]) {
-            sections[selected].style.display = 'block';
-        }
-    }
-
-    typeSelect.addEventListener('change', toggleFields);
-    toggleFields();
-
-    // --- Plantilla ---------------------------------------------------------
     const templateSelect = document.getElementById('template-select');
     const subjectField = document.getElementById('subject');
     const messageBlock = document.getElementById('field-message');
     const description = document.getElementById('template-description');
     const variablesBlock = document.getElementById('template-variables');
-    const variableGroups = document.querySelectorAll('.template-variable-group');
-    const templateMeta = {{ template_meta|default:"{}"|safe }};
+    const groups = document.querySelectorAll('.template-variable-group');
+    const frame = document.getElementById('preview-frame');
+    const previewStatus = document.getElementById('preview-status');
 
+    const counter = document.getElementById('recipient-counter');
+    const counterNum = document.getElementById('recipient-count');
+    const counterLabel = document.getElementById('recipient-count-label');
+
+    const factTemplate = document.getElementById('fact-template');
+    const factMissing = document.getElementById('fact-missing');
+    const factSubject = document.getElementById('fact-subject');
+
+    const templateMeta = {{ template_meta|default:"{}"|safe }};
+    window.orgCounts = {{ org_counts|default:"{}"|safe }};
+    window.listCounts = {{ list_counts|default:"{}"|safe }};
+
+    /* ---- Destinatarios: mostrar el bloque que corresponde ---- */
+    const sections = {
+        individual: 'field-users',
+        organization: 'field-organization',
+        custom_list: 'field-custom',
+        saved_list: 'field-saved-list',
+    };
+
+    function toggleRecipients() {
+        Object.values(sections).forEach(id => {
+            document.getElementById(id).classList.add('mc-hidden');
+        });
+        const id = sections[typeSelect.value];
+        if (id) {
+            document.getElementById(id).classList.remove('mc-hidden');
+        }
+        updateCounter();
+    }
+
+    /* ---- Contar destinatarios sin recargar ---- */
+    function countCustom() {
+        const text = document.getElementById('id_custom_emails').value;
+        const emails = new Set();
+        text.split('\n').map(l => l.trim()).filter(Boolean).forEach(line => {
+            const email = line.split(',')[0].split('\t')[0].trim().toLowerCase();
+            if (email.includes('@')) { emails.add(email); }
+        });
+        return emails.size;
+    }
+
+    function updateCounter() {
+        const type = typeSelect.value;
+        let count = null;
+        let label = 'destinatarios';
+
+        if (type === 'individual') {
+            count = document.getElementById('id_users').selectedOptions.length;
+        } else if (type === 'all_active') {
+            count = {{ all_active_count|default:0 }};
+        } else if (type === 'organization') {
+            const org = document.getElementById('id_organization').value;
+            count = (window.orgCounts && org) ? (window.orgCounts[org] || 0) : null;
+        } else if (type === 'custom_list') {
+            count = countCustom();
+        } else if (type === 'saved_list') {
+            const list = document.getElementById('id_recipient_list').value;
+            count = (window.listCounts && list) ? (window.listCounts[list] || 0) : null;
+            label = 'destinatarios en el listado';
+        }
+
+        if (count === null) {
+            counter.style.display = 'none';
+            return;
+        }
+        counter.style.display = 'flex';
+        counterNum.textContent = count;
+        counterLabel.textContent = label;
+        counterNum.classList.toggle('mc-counter__num--warn', count === 0);
+    }
+
+    /* ---- Cambiar de plantilla ---- */
     function syncTemplate() {
         const value = templateSelect.value;
         const meta = templateMeta[value];
 
-        // El asunto se prellena con el sugerido por la plantilla, solo si
-        // el staff no escribio uno.
         if (meta && meta.subject && !subjectField.dataset.touched) {
             subjectField.value = meta.subject;
         }
+        description.textContent = meta && meta.description ? meta.description : '';
+        factTemplate.textContent = value
+            ? (meta && meta.name ? meta.name : value)
+            : 'Sin plantilla';
 
-        if (description) {
-            description.textContent = meta && meta.description ? meta.description : '';
-        }
-
-        // Muestra solo los campos de la plantilla elegida.
         let hasVariables = false;
-        variableGroups.forEach(group => {
+        groups.forEach(group => {
             const show = group.dataset.slug === value;
-            group.style.display = show ? 'block' : 'none';
+            group.style.display = show ? '' : 'none';
             if (show) { hasVariables = true; }
         });
-        variablesBlock.style.display = hasVariables ? 'block' : 'none';
+        variablesBlock.classList.toggle('mc-hidden', !hasVariables);
 
-        // El cuerpo del correo solo se escribe a mano sin plantilla o con
-        // la plantilla de texto libre.
         const isLibre = value === 'libre';
-        messageBlock.style.display = (!value || isLibre) ? 'block' : 'none';
+        messageBlock.classList.toggle('mc-hidden', !(value === '' || isLibre));
+
+        schedulePreview();
     }
 
-    subjectField.addEventListener('input', function() {
-        subjectField.dataset.touched = 'true';
-    });
+    /* ---- Vista previa en vivo ---- */
+    let previewTimer = null;
 
-    templateSelect.addEventListener('change', syncTemplate);
-    syncTemplate();
-});
+    function schedulePreview() {
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(refreshPreview, 500);
+    }
 
-// Vista previa real: pide al servidor el HTML renderizado con la
-// plantilla y las variables actuales, y lo muestra en un iframe.
-function showPreview() {
-    const form = document.getElementById('compose-form');
-    const section = document.getElementById('preview-section');
-    const frame = document.getElementById('preview-frame');
-    const button = document.getElementById('preview-button');
+    function refreshPreview() {
+        previewStatus.textContent = 'Actualizando...';
+        fetch('{% url "email_preview" %}', {
+            method: 'POST',
+            body: new FormData(form),
+            headers: {'X-Requested-With': 'XMLHttpRequest'},
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.error) {
+                previewStatus.textContent = data.error;
+                frame.srcdoc = '<div style="font-family:sans-serif;padding:24px;color:#6b6b6b;">'
+                    + data.error + '</div>';
+                return;
+            }
+            frame.srcdoc = data.html;
+            previewStatus.textContent = 'Actualizada';
+            updateMissing(data.missing);
+        })
+        .catch(() => {
+            previewStatus.textContent = 'No se pudo actualizar';
+        });
+    }
 
-    button.disabled = true;
-    button.innerHTML = '<i class="fa fa-spinner fa-spin me-1"></i>Generando...';
-
-    fetch('/intranet/correos/vista-previa/', {
-        method: 'POST',
-        body: new FormData(form),
-        headers: {'X-Requested-With': 'XMLHttpRequest'},
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.error) {
-            alert(data.error);
+    function updateMissing(missing) {
+        if (missing === undefined || missing === null) {
+            factMissing.textContent = '—';
             return;
         }
-        frame.srcdoc = data.html;
-        section.style.display = 'block';
-        section.scrollIntoView({behavior: 'smooth'});
-    })
-    .catch(() => {
-        alert('No se pudo generar la vista previa.');
-    })
-    .finally(() => {
-        button.disabled = false;
-        button.innerHTML = '<i class="fa fa-eye me-1"></i>Vista previa';
+        factMissing.textContent = missing.length
+            ? missing.join(', ')
+            : 'Todos completos';
+    }
+
+    subjectField.addEventListener('input', function () {
+        subjectField.dataset.touched = 'true';
+        factSubject.textContent = subjectField.value || '(sin asunto)';
+        schedulePreview();
     });
-}
+
+    typeSelect.addEventListener('change', toggleRecipients);
+    templateSelect.addEventListener('change', syncTemplate);
+
+    document.getElementById('id_users').addEventListener('change', updateCounter);
+    document.getElementById('id_custom_emails').addEventListener('input', updateCounter);
+    document.getElementById('id_organization').addEventListener('change', updateCounter);
+    document.getElementById('id_recipient_list').addEventListener('change', updateCounter);
+    document.getElementById('refresh-preview').addEventListener('click', refreshPreview);
+
+    document.getElementById('id_organization').addEventListener('change', updateCounter);
+
+    /* Los campos de variables cambian el correo: la vista previa sigue. */
+    form.addEventListener('input', function (event) {
+        if (event.target.name && event.target.name.indexOf('__') !== -1) {
+            schedulePreview();
+        }
+        if (event.target.id === 'id_message') {
+            schedulePreview();
+        }
+    });
+
+    toggleRecipients();
+    syncTemplate();
+    factSubject.textContent = subjectField.value || '(sin asunto)';
+    refreshPreview();
+})();
 </script>
 {% endblock %}

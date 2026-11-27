@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% comment %}
+Base de toda la intranet (/intranet/*).
+
+Aporta: el CSS de la sección, el encabezado, la navegación entre
+módulos y los bloques de contenido. Las pantallas definen qué va en
+cada lado.
+
+Bloques disponibles:
+    title / subtitle / title_icon   encabezado
+    head_actions                    acciones a la derecha del encabezado
+    nav                             módulo activo en la navegación
+    content_body                    contenido
+{% endcomment %}
+
+{% load static %}
+
+{% block extra_head %}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" type="text/css" href="{% static 'hugo_edit/intranet.css' %}">
+
+<div class="mc-page {% block page_class %}{% endblock %}">
+
+    <header class="mc-head">
+        <div class="mc-head__text">
+            <h1 class="mc-title">
+                <i class="fa {% block title_icon %}fa-cog{% endblock %} mc-title__icon"></i>
+                {% block title %}{% endblock %}
+            </h1>
+            <p class="mc-subtitle">{% block subtitle %}{% endblock %}</p>
+        </div>
+        <div class="mc-actions">
+            {% block head_actions %}{% endblock %}
+        </div>
+    </header>
+
+    {% block nav_bar %}{% endblock %}
+
+    {% block content_body %}{% endblock %}
+
+</div>
+{% endblock %}

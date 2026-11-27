@@ -1,0 +1,110 @@
+{% extends 'emails/base_mail.html' %}
+
+{% block page_class %}mc-page--narrow{% endblock %}
+{% block title_icon %}fa-pencil{% endblock %}
+{% block title %}{% if instance %}Editar plantilla{% else %}Nueva plantilla{% endif %}{% endblock %}
+{% block subtitle %}El cuerpo es HTML con la sintaxis de plantillas de Django.{% endblock %}
+{% block nav %}templates{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--quiet mc-btn--sm" href="{% url 'email_templates' %}">
+    <i class="fa fa-arrow-left"></i>Plantillas
+</a>
+{% endblock %}
+
+{% block mail_content %}
+
+{% if form.errors %}
+<div class="mc-alert mc-alert--error">
+    <span class="mc-alert__title">Revisa la plantilla</span>
+    <ul>
+        {% for field, errors in form.errors.items %}
+            {% for error in errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}
+
+    <div class="mc-panel">
+        <div class="mc-panel__body">
+
+            <div class="mc-field">
+                <label for="{{ form.name.id_for_label }}" class="mc-label">
+                    Nombre
+                </label>
+                {{ form.name }}
+                <span class="mc-help">Cómo la ves en el selector al enviar.</span>
+            </div>
+
+            <div class="mc-field">
+                <label for="{{ form.slug.id_for_label }}" class="mc-label">
+                    Identificador
+                </label>
+                {{ form.slug }}
+                <span class="mc-help">
+                    Se usa para identificarla. Ej: refugio_ciclista
+                </span>
+            </div>
+
+            <div class="mc-field">
+                <label for="{{ form.description.id_for_label }}" class="mc-label">
+                    Descripción
+                </label>
+                {{ form.description }}
+                <span class="mc-help">
+                    Aparece bajo el selector. Explica cuándo usarla.
+                </span>
+            </div>
+
+            <div class="mc-field">
+                <label for="{{ form.subject_default.id_for_label }}" class="mc-label">
+                    Asunto sugerido
+                </label>
+                {{ form.subject_default }}
+                <span class="mc-help">
+                    Se prellena al elegir la plantilla. El staff puede
+                    cambiarlo antes de enviar.
+                </span>
+            </div>
+
+            <div class="mc-field">
+                <label for="{{ form.variables_text.id_for_label }}" class="mc-label">
+                    Datos que pide la plantilla
+                </label>
+                {{ form.variables_text }}
+                <span class="mc-help">{{ form.variables_text.help_text }}</span>
+            </div>
+
+            <div class="mc-field">
+                <label for="{{ form.body.id_for_label }}" class="mc-label">
+                    Cuerpo del correo
+                </label>
+                {{ form.body }}
+                <span class="mc-help">
+                    Inserta un dato con {% verbatim %}{{ nombre }}{% endverbatim %}.
+                    Si un dato es opcional, rodealo con
+                    {% verbatim %}{% if ... %}{% endverbatim %}.
+                </span>
+            </div>
+
+        </div>
+
+        <div class="mc-panel__head" style="border-top: 1px solid var(--mc-hairline); border-bottom: none;">
+            <div class="mc-actions">
+                <button type="submit" class="mc-btn mc-btn--primary">
+                    <i class="fa fa-save"></i>Guardar plantilla
+                </button>
+                <a class="mc-btn mc-btn--quiet" href="{% url 'email_templates' %}">
+                    Cancelar
+                </a>
+            </div>
+        </div>
+    </div>
+</form>
+
+{% endblock %}

@@ -1,0 +1,35 @@
+{% comment %}
+Barra de herramientas de un listado: búsqueda y recuento.
+
+Parámetros:
+    action        URL del formulario
+    q             texto actual de la búsqueda
+    placeholder   texto del campo de búsqueda
+    count         cuántos elementos hay
+    count_label   sustantivo en singular ("actividad", "noticia")
+    count_plural  sustantivo en plural ("actividades", "noticias")
+{% endcomment %}
+
+<div class="mc-toolbar">
+    <form method="get" action="{{ action }}" class="mc-toolbar__search">
+        <i class="fa fa-search"></i>
+        <input type="text" name="q" value="{{ q }}"
+               placeholder="{{ placeholder|default:'Buscar…' }}"
+               aria-label="Buscar">
+    </form>
+
+    <span class="mc-toolbar__count">
+        {% if q %}
+            {{ count }} {{ count_label }}{{ count|pluralize }}
+            {% if count == 1 %}encontrado{% else %}encontrados{% endif %}
+        {% else %}
+            {{ count }} {{ count_label }}{{ count|pluralize }}
+        {% endif %}
+    </span>
+
+    {% if q %}
+    <a class="mc-btn mc-btn--quiet mc-btn--sm" href="{{ action }}">
+        <i class="fa fa-times"></i>Limpiar
+    </a>
+    {% endif %}
+</div>

@@ -1,132 +1,108 @@
-{% extends 'base.html' %}
+{% extends 'intranet_base.html' %}
 {% load split_tags %}
 
-{% block content %}
-<div class="container mt-5 pt-5 mb-5">
-    <div class="row align-items-center mb-4">
-        <div class="col-md-12">
-            <h2 style="font-family: 'Urbanist', sans-serif; font-weight: 700;">Noticias de Andes Chile ONG</h2>
-            <p class="text-muted">Gestiona el contenido de la sección "Noticias" del sitio web.</p>
-        </div>
-        <div class="col-md-8"></div>
-        <div class="col-md-4 text-end">
-            {% if deleted_count > 0 %}
-            <a href="{% url 'hugo_noticia_deleted' %}"
-                class="btn btn-outline-secondary rounded-pill px-4 me-2 shadow-sm">
-                <i class="fa fa-trash me-2"></i> Eliminados <span class="badge bg-secondary ms-1">{{ deleted_count }}</span>
-            </a>
-            {% endif %}
-            <button type="button" onclick="window.location.href='{% url 'hugo_noticia_create' %}'"
-                class="btn rounded-pill px-4 shadow-sm">
-                <i class="fa fa-plus me-2"></i> Añadir Noticia
-            </button>
-        </div>
-    </div>
+{% block title_icon %}fa-newspaper-o{% endblock %}
+{% block title %}Noticias{% endblock %}
+{% block subtitle %}Comunicados y notas de prensa del sitio.{% endblock %}
 
-    {% if q or noticias %}
-    <form method="get" class="row g-2 mb-3">
-        <div class="col-md-5">
-            <div class="input-group input-group-sm">
-                <span class="input-group-text"><i class="fa fa-search"></i></span>
-                <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por título...">
-            </div>
-        </div>
-        <div class="col-auto">
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Buscar</button>
-            {% if q %}<a href="?" class="btn btn-sm btn-outline-secondary ms-1">Limpiar</a>{% endif %}
-        </div>
-    </form>
-    {% endif %}
+{% block head_actions %}
+<a class="mc-btn mc-btn--ghost mc-btn--sm" href="{% url 'hugo_noticia_create' %}">
+    <i class="fa fa-plus"></i>Nueva noticia
+</a>
+{% if deleted_count > 0 %}
+<a class="mc-btn mc-btn--quiet mc-btn--sm" href="{% url 'hugo_noticia_deleted' %}">
+    <i class="fa fa-trash-o"></i>Papelera <span class="mc-tag">{{ deleted_count }}</span>
+</a>
+{% endif %}
+{% endblock %}
 
-    <div class="border-0 rounded-3">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0 align-middle">
-                <thead class="bg-light text-muted">
-                    <tr>
-                        <th class="ps-4">Título</th>
-                        <th>Publicado</th>
-                        <th>Tags</th>
-                        <th class="text-center">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for noticia in noticias %}
-                    <tr>
-                        <td class="ps-4 fw-bold">
-                            {{ noticia.title }}
-                            {% if not noticia.is_published %}
-                            <span class="badge bg-warning text-dark ms-2">Borrador</span>
-                            {% endif %}
-                        </td>
-                        <td>{{ noticia.date|date:"d/m/Y" }}</td>
-                        <td>
-                            {% if noticia.tags %}
-                            {% for tag in noticia.tags|split:"," %}
-                            <span class="badge bg-secondary">{{ tag }}</span>
-                            {% endfor %}
-                            {% else %}
-                            <span class="text-muted small">Sin tags</span>
-                            {% endif %}
-                        </td>
-                        <td class="text-center col-acciones">
-                            <a href="/noticias/{{ noticia.date.year }}/{{ noticia.title|slugify }}/"
-                                target="_blank" class="btn btn-sm btn-outline-secondary ms-1" title="Previsualizar">
-                                <i class="fa fa-eye"></i>
+{% block content_body %}
+<div class="mc-panel mc-panel--flush">
+    {% include 'hugo_edit/includes/toolbar.html' with action=request.path q=q placeholder='Buscar por título…' count=noticias|length count_label='noticia' count_plural='noticias' %}
+
+    <div class="table-responsive">
+        <table class="mc-table mc-table--stack">
+            <thead>
+                <tr>
+                    <th style="padding-left: 22px;">Título</th>
+                    <th>Fecha</th>
+                    <th>Etiquetas</th>
+                    <th class="mc-table__actions" style="padding-right: 22px;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for noticia in noticias %}
+                <tr>
+                    <td style="padding-left: 22px;">
+                        <div class="mc-table__main">{{ noticia.title }}</div>
+                        {% if not noticia.is_published %}
+                        <div class="mc-table__sub">
+                            <span class="mc-status mc-status--draft">
+                                <span class="mc-status__dot"></span>Borrador
+                            </span>
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td class="mc-table__sub" style="white-space: nowrap;">
+                        {{ noticia.date|date:"d/m/Y" }}
+                    </td>
+                    <td>
+                        {% if noticia.tags %}
+                        {% for tag in noticia.tags|split:"," %}
+                        <span class="mc-tag">{{ tag }}</span>
+                        {% endfor %}
+                        {% else %}
+                        <span class="mc-table__sub">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="mc-table__actions" style="padding-right: 22px;">
+                        <div class="mc-actions" style="justify-content: flex-end;">
+                            <a class="mc-btn mc-btn--quiet mc-btn--sm"
+                               href="/noticias/{{ noticia.date.year }}/{{ noticia.title|slugify }}/"
+                               target="_blank" rel="noopener">
+                                <i class="fa fa-eye"></i>Ver
                             </a>
-                            <button type="button"
-                                onclick="window.location.href='{% url 'hugo_noticia_update' noticia.pk %}'"
-                                class="btn btn-sm btn-outline-secondary ms-1" title="Editar">
-                                <i class="fa fa-pencil"></i>
-                            </button>
-                            <button type="button"
-                                onclick="window.location.href='{% url 'hugo_noticia_delete' noticia.pk %}'"
-                                class="btn btn-sm btn-outline-danger ms-1" title="Eliminar">
-                                <i class="fa fa-trash"></i>
-                            </button>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="4" class="text-center py-5 text-muted">
+                            <a class="mc-btn mc-btn--ghost mc-btn--sm"
+                               href="{% url 'hugo_noticia_update' noticia.pk %}">
+                                <i class="fa fa-pencil"></i>Editar
+                            </a>
+                            <a class="mc-btn mc-btn--danger mc-btn--sm"
+                               href="{% url 'hugo_noticia_delete' noticia.pk %}">
+                                <i class="fa fa-trash-o"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4">
+                        <div class="mc-empty">
+                            <i class="fa fa-newspaper-o mc-empty__icon"></i>
                             {% if q %}
-                            No se encontraron resultados para "{{ q }}".<br>
-                            <a href="?" class="btn btn-sm btn-outline-secondary mt-3">Limpiar búsqueda</a>
+                            <p class="mc-empty__title">Sin resultados</p>
+                            <p class="mc-empty__text">
+                                No hay noticias que coincidan con "{{ q }}".
+                            </p>
+                            <a class="mc-btn mc-btn--quiet mc-btn--sm" href="{% url 'hugo_noticia_list' %}">
+                                Limpiar búsqueda
+                            </a>
                             {% else %}
-                            No hay noticias creadas aún.<br>
-                            <a href="{% url 'hugo_noticia_create' %}" class="btn btn-sm mt-3">¡Crea la primera!</a>
+                            <p class="mc-empty__title">Todavía no hay noticias</p>
+                            <p class="mc-empty__text">
+                                Crea la primera para que aparezca en el sitio.
+                            </p>
+                            <a class="mc-btn mc-btn--primary" href="{% url 'hugo_noticia_create' %}">
+                                <i class="fa fa-plus"></i>Crear noticia
+                            </a>
                             {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-
-    {% if is_paginated %}
-    <nav class="mt-3">
-        <ul class="pagination pagination-sm justify-content-center">
-            {% if page_obj.has_previous %}
-            <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q }}{% endif %}">&laquo;</a>
-            </li>
-            {% endif %}
-            {% for num in page_obj.paginator.page_range %}
-                {% if page_obj.number == num %}
-                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
-                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ num }}{% if q %}&q={{ q }}{% endif %}">{{ num }}</a>
-                </li>
-                {% endif %}
-            {% endfor %}
-            {% if page_obj.has_next %}
-            <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q }}{% endif %}">&raquo;</a>
-            </li>
-            {% endif %}
-        </ul>
-    </nav>
-    {% endif %}
 </div>
+
+{% include 'hugo_edit/includes/pagination.html' with q=q %}
 {% endblock %}

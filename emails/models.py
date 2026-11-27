@@ -1,6 +1,20 @@
+import re
 import uuid
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.conf import settings
+
+# El slug admite solo minúsculas, números y guiones bajos. El staff
+# escribe "Refugio Ciclista" y el sistema lo normaliza.
+SLUG_RE = re.compile(r'^[a-z0-9_]+$')
+
+
+def validate_slug(value):
+    if not SLUG_RE.match(value or ''):
+        raise ValidationError(
+            'Use solo minúsculas, números y guiones bajos.',
+            params={'value': value},
+        )
 
 
 class EmailTemplate(models.Model):
@@ -36,7 +50,8 @@ class EmailTemplate(models.Model):
         help_text="Nombre visible para el staff, ej: Refugio Ciclista 2026")
     slug = models.SlugField(
         max_length=150, unique=True, verbose_name="Identificador",
-        help_text="Se usa en la URL y para referenciar la plantilla")
+        help_text="Se usa en la URL y para referenciar la plantilla",
+        validators=[validate_slug])
     description = models.TextField(
         verbose_name="Descripción", blank=True,
         help_text="Cuándo usar esta plantilla")

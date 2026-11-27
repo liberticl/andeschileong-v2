@@ -1,0 +1,37 @@
+{% comment %}
+Paginación de un listado.
+
+Parámetros:
+    page_obj    objeto de paginación de Django
+    q           texto de búsqueda actual (para conservarlo)
+{% endcomment %}
+
+{% if is_paginated %}
+<nav class="mc-pagination">
+    {% if page_obj.has_previous %}
+    <a class="mc-pagination__link" rel="prev"
+       href="?page={{ page_obj.previous_page_number }}{% if q %}&amp;q={{ q }}{% endif %}">
+        <i class="fa fa-chevron-left"></i>
+    </a>
+    {% endif %}
+
+    {% for num in page_obj.paginator.page_range %}
+        {% if num == page_obj.number %}
+        <span class="mc-pagination__link mc-pagination__link--active">{{ num }}</span>
+        {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+        <a class="mc-pagination__link"
+           href="?page={{ num }}{% if q %}&amp;q={{ q }}{% endif %}">{{ num }}</a>
+        {% elif num == 1 or num == page_obj.paginator.num_pages %}
+        <a class="mc-pagination__link"
+           href="?page={{ num }}{% if q %}&amp;q={{ q }}{% endif %}">{{ num }}</a>
+        {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+    <a class="mc-pagination__link" rel="next"
+       href="?page={{ page_obj.next_page_number }}{% if q %}&amp;q={{ q }}{% endif %}">
+        <i class="fa fa-chevron-right"></i>
+    </a>
+    {% endif %}
+</nav>
+{% endif %}

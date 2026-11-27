@@ -1,119 +1,114 @@
-{% extends 'base.html' %}
+{% extends 'emails/base_mail.html' %}
 
-{% block content %}
-<div class="container mt-5 pt-5 mb-5">
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex align-items-center justify-content-between">
-                <div>
-                    <h1 style="font-family: 'Urbanist', sans-serif; font-weight: 700; font-size: 1.8rem;">
-                        <i class="fa fa-{% if instance %}edit{% else %}plus{% endif %} me-2"></i>
-                        {% if instance %}Editar listado{% else %}Nuevo listado{% endif %}
-                    </h1>
-                    <p class="text-muted mb-0">
-                        Listas de destinatarios reutilizables entre envíos
-                    </p>
+{% block page_class %}mc-page--narrow{% endblock %}
+{% block title_icon %}fa-pencil{% endblock %}
+{% block title %}{% if instance %}Editar listado{% else %}Nuevo listado{% endif %}{% endblock %}
+{% block subtitle %}Pega los correos, uno por línea. El nombre es opcional.{% endblock %}
+{% block nav %}lists{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--quiet mc-btn--sm" href="{% url 'email_recipient_lists' %}">
+    <i class="fa fa-arrow-left"></i>Listados
+</a>
+{% endblock %}
+
+{% block mail_content %}
+
+{% if form.errors %}
+<div class="mc-alert mc-alert--error">
+    <span class="mc-alert__title">Revisa el listado</span>
+    <ul>
+        {% for field, errors in form.errors.items %}
+            {% for error in errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}
+
+    <div class="mc-panel">
+        <div class="mc-panel__body">
+
+            <div class="mc-field">
+                <label for="{{ form.name.id_for_label }}" class="mc-label">
+                    Nombre del listado
+                </label>
+                {{ form.name }}
+                <span class="mc-help">
+                    Con qué nombre lo reconoces. Ej: Ciclistas Lo Vásquez 2026.
+                </span>
+            </div>
+
+            <div class="mc-field">
+                <label for="{{ form.description.id_for_label }}" class="mc-label">
+                    Descripción
+                </label>
+                {{ form.description }}
+                <span class="mc-help">Opcional. Para saber de dónde viene la lista.</span>
+            </div>
+
+            <div class="mc-field">
+                <label for="{{ form.recipients_text.id_for_label }}" class="mc-label">
+                    Receptores
+                </label>
+                {{ form.recipients_text }}
+                <span class="mc-help">
+                    Un correo por línea. Después de una coma puedes poner el
+                    nombre: <code>correo@ejemplo.cl, Ana Pérez</code>
+                </span>
+                <div class="mc-counter">
+                    <span class="mc-counter__num" id="recipient-count">0</span>
+                    <span>correos únicos</span>
                 </div>
-                <a href="{% url 'email_recipient_lists' %}" class="btn btn-outline-secondary btn-sm">
-                    <i class="fa fa-arrow-left me-1"></i>Volver
+            </div>
+
+        </div>
+
+        <div class="mc-panel__head" style="border-top: 1px solid var(--mc-hairline); border-bottom: none;">
+            <div class="mc-actions">
+                <button type="submit" class="mc-btn mc-btn--primary">
+                    <i class="fa fa-save"></i>Guardar listado
+                </button>
+                <a class="mc-btn mc-btn--quiet" href="{% url 'email_recipient_lists' %}">
+                    Cancelar
                 </a>
             </div>
         </div>
     </div>
-
-    {% if messages %}
-    {% for message in messages %}
-    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    {% endfor %}
-    {% endif %}
-
-    <div class="row justify-content-center">
-        <div class="col-md-12">
-            <div class="card shadow-sm border-0" style="border-radius: 15px;">
-                <div class="card-body p-4">
-                    <form method="post">
-                        {% csrf_token %}
-
-                        {% if form.errors %}
-                        <div class="alert alert-danger">
-                            <strong>Corrige los siguientes errores:</strong>
-                            <ul class="mb-0 mt-1">
-                            {% for field, errors in form.errors.items %}
-                                {% for error in errors %}
-                                <li>{{ error }}</li>
-                                {% endfor %}
-                            {% endfor %}
-                            </ul>
-                        </div>
-                        {% endif %}
-
-                        <div class="mb-3">
-                            <label for="{{ form.name.id_for_label }}" class="form-label fw-bold">
-                                Nombre del listado
-                            </label>
-                            {{ form.name }}
-                            {% if form.name.help_text %}
-                            <small class="form-text text-muted">{{ form.name.help_text }}</small>
-                            {% endif %}
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="{{ form.description.id_for_label }}" class="form-label fw-bold">
-                                Descripción
-                            </label>
-                            {{ form.description }}
-                        </div>
-
-                        <div class="mb-4">
-                            <label for="{{ form.recipients_text.id_for_label }}" class="form-label fw-bold">
-                                Receptores
-                            </label>
-                            {{ form.recipients_text }}
-                            {% if form.recipients_text.help_text %}
-                            <small class="form-text text-muted">{{ form.recipients_text.help_text }}</small>
-                            {% endif %}
-                            <div id="recipient-count" class="form-text text-muted mt-2"></div>
-                        </div>
-
-                        <div class="d-flex gap-2">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fa fa-save me-1"></i>Guardar listado
-                            </button>
-                            <a href="{% url 'email_recipient_lists' %}" class="btn btn-outline-secondary">
-                                Cancelar
-                            </a>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+</form>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
+(function () {
     const textarea = document.getElementById('{{ form.recipients_text.id_for_label }}');
     const counter = document.getElementById('recipient-count');
 
-    function updateCount() {
+    function update() {
         const lines = textarea.value.split('\n')
             .map(line => line.trim())
             .filter(line => line.length > 0);
-        const unique = new Set(lines.map(line => {
+        const emails = new Set();
+        let invalid = 0;
+        lines.forEach(line => {
             const email = line.split(',')[0].split('\t')[0].trim().toLowerCase();
-            return email;
-        }));
-        const invalid = [...unique].filter(email => !email.includes('@')).length;
-        counter.textContent = invalid > 0
-            ? `${unique.size} correos (${invalid} sin @, se ignorarán al guardar)`
-            : `${unique.size} correos`;
+            if (email.includes('@')) {
+                emails.add(email);
+            } else {
+                invalid += 1;
+            }
+        });
+        counter.textContent = emails.size;
+        counter.classList.toggle('mc-counter__num--warn', invalid > 0 || emails.size === 0);
+        counter.title = invalid > 0
+            ? invalid + ' línea(s) sin un correo válido, se ignorarán al guardar'
+            : '';
     }
 
-    textarea.addEventListener('input', updateCount);
-    updateCount();
-});
+    textarea.addEventListener('input', update);
+    update();
+})();
 </script>
 {% endblock %}

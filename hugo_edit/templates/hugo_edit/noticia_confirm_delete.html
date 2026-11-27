@@ -1,32 +1,49 @@
-{% extends 'base.html' %}
+{% extends 'intranet_base.html' %}
 
-{% block content %}
-<div class="container mt-5 pt-5 mb-5 text-center">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow-lg border-danger rounded-3" style="border-width: 2px;">
-                <div class="card-body p-5">
-                    <i class="fa fa-exclamation-triangle text-danger mb-4" style="font-size: 5rem;"></i>
-                    <h2 class="font-weight-bold" style="font-family: 'Urbanist', sans-serif;">¿Eliminar noticia?</h2>
-                    <p class="lead text-muted mt-3 mb-4">
-                        Estás a punto de eliminar la noticia: <br>
-                        <strong>"{{ object.title }}"</strong> <br>
-                        <small>({{ object.date|date:"d M Y" }})</small>
-                    </p>
-                    <div class="bg-light p-3 rounded mb-4 text-start">
-                        <small class="text-muted">
-                            <i class="fa fa-info-circle me-1"></i> La noticia se ocultará del sitio público y de la intranet. Podrás restaurarla más adelante desde la sección de eliminados.
-                        </small>
-                    </div>
+{% block page_class %}mc-page--narrow{% endblock %}
+{% block title_icon %}fa-exclamation-triangle{% endblock %}
+{% block title %}Eliminar noticia{% endblock %}
+{% block subtitle %}Esta acción oculta el contenido del sitio. Se puede deshacer.{% endblock %}
 
-                    <form method="post">
-                        {% csrf_token %}
-                        <a href="{% url 'hugo_noticia_list' %}" class="btn btn-outline-secondary btn-lg rounded-pill px-4 shadow-sm">Cancelar</a>
-                        <button type="submit" class="btn btn-danger btn-lg rounded-pill shadow-sm px-4 ms-2">Sí, eliminar</button>
-                    </form>
-                </div>
-            </div>
+{% block head_actions %}
+<a class="mc-btn mc-btn--quiet mc-btn--sm" href="{% url 'hugo_noticia_list' %}">
+    <i class="fa fa-arrow-left"></i>Cancelar
+</a>
+{% endblock %}
+
+{% block content_body %}
+<div class="mc-panel">
+    <div class="mc-panel__body">
+        <p style="margin: 0 0 18px; font-size: 1.05rem; line-height: 1.6; color: var(--mc-ink);">
+            Vas a eliminar
+            <strong>{{ object.title }}</strong>
+            {% if object.date %}
+            <span style="color: var(--mc-muted);">({{ object.date|date:"d M Y" }})</span>
+            {% endif %}
+        </p>
+
+        <div class="mc-alert mc-alert--info" style="margin-bottom: 0;">
+            <span class="mc-alert__title">
+                <i class="fa fa-info-circle"></i>No se borra, se oculta
+            </span>
+            La noticia desaparece del sitio público y de la intranet. Puedes
+            restaurarla desde la papelera.
         </div>
+    </div>
+
+    <div class="mc-panel__head"
+         style="border-top: 1px solid var(--mc-hairline); border-bottom: none;">
+        <form method="post">
+            {% csrf_token %}
+            <div class="mc-actions">
+                <button type="submit" class="mc-btn mc-btn--danger">
+                    <i class="fa fa-trash-o"></i>Sí, eliminar
+                </button>
+                <a class="mc-btn mc-btn--quiet" href="{% url 'hugo_noticia_list' %}">
+                    Cancelar
+                </a>
+            </div>
+        </form>
     </div>
 </div>
 {% endblock %}

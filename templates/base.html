@@ -3,6 +3,7 @@
 
 <head>
     {% include 'head.html' %}
+    {% block extra_head %}{% endblock %}
     {% if request.resolver_match.url_name in 'buscar,login,welcome' %}
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
     <style>
@@ -55,6 +56,8 @@
     {% endif %}
     {% endif %}
     
+    {% block scripts %}{% endblock %}
+
 </body>
 
 </html>

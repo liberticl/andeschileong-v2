@@ -543,6 +543,11 @@ docker-compose exec web bash -c "<comando>"  # Ejecutar bash en el contenedor
 | `hugo_edit/templatetags/split_tags.py` | Filtro personalizado `{% split "," %}` para separar tags en badges |
 | `hugo_edit/management/commands/sync_hugo.py` | Comando sync DB → Hugo (actividades, noticias, estudios) |
 | `hugo_edit/admin.py` | Admin custom con SimpleMDE |
+| `hugo_edit/views.py` | Vistas de la intranet: dashboard (pila de trabajo), listados/formularios/papeleras de actividades, noticias y estudios, y revisión de solicitudes de registro |
+| `hugo_edit/static/hugo_edit/intranet.css` | **Sistema visual único de la intranet** (clases `mc-*`). Absorbe el CSS del módulo de correos y el de `accounts.css`. Tokens de color derivados del esquema del sitio |
+| `templates/intranet_base.html` | Base común de toda la intranet (`/intranet/*`): CSS de la sección, encabezado, bloques `title`/`subtitle`/`title_icon`/`head_actions`/`content_body`/`extra_head`/`scripts` |
+| `hugo_edit/templates/hugo_edit/includes/toolbar.html` | Barra de herramientas de listado: búsqueda y recuento (include reutilizable) |
+| `hugo_edit/templates/hugo_edit/includes/pagination.html` | Paginación de listado (include reutilizable, conserva la búsqueda al cambiar de página) |
 | `licitaciones/models.py` | Licitacion (monto_estimado + monto_adjudicado/proveedor_adjudicado/n_oferentes/url_acta/n_reclamos BETA; get_monto_principal = adjudicado si adjudicada), SyncLog |
 | `licitaciones/views.py` | Dashboard (KPIs año efectivo: total/publicadas/adjudicadas/monto adjudicado + sub estimado), listado, detalle (timeline horizontal 5 hitos dd/mm/yyyy, azul=solo fechas pasadas, + badge cierre + diferencia abreviada), api_stats |
 | `licitaciones/urls.py` | URLs de licitaciones |
@@ -596,7 +601,62 @@ El botón estándar del sitio se define en `ciudadespendientes/static/ciudadespe
 
 ---
 
-## 14. Plantillas de correo y listados de receptores
+## 14. Sistema visual de la intranet
+
+Toda la intranet (`/intranet/*`) comparte **un solo sistema visual**, definido en
+`hugo_edit/static/hugo_edit/intranet.css` (clases `mc-*`), sobre la base
+`templates/intranet_base.html`. Antes coexistían tres sistemas (Bootstrap crudo en
+`hugo_edit`, `accounts.css` con clases `ac-*`, y el CSS propio del módulo de correos);
+ahora hay uno solo.
+
+### Tokens
+
+| Rol | Variable | Valor | Origen |
+|---|---|---|---|
+| Azul institucional | `--mc-blue` | `#2241a8` | sitio |
+| Azul profundo | `--mc-blue-deep` | `#1a3380` | `accounts.css` |
+| Azul lavanda | `--mc-blue-wash` | `#eef1fb` | derivación |
+| Borde lavanda | `--mc-blue-line` | `#d8def5` | derivación |
+| Tinta | `--mc-ink` | `#333` | sitio |
+| Gris | `--mc-muted` | `#6b6b6b` | navbar del sitio |
+| Verde / rojo / ámbar | `--mc-ok` / `--mc-err` / `--mc-warn` | `#1e7a4d` / `#b3261e` / `#8a6100` | estado |
+
+### Patrones
+
+| Patrón | Clases | Para qué |
+|---|---|---|
+| Panel | `mc-panel`, `mc-panel__head/body/title/hint` | Contenedor base de todo |
+| Encabezado | `mc-head`, `mc-title`, `mc-subtitle`, `mc-title__icon` | Título de página |
+| Navegación | `mc-nav`, `mc-nav__link--active` | Secciones del módulo |
+| Barra de herramientas | `mc-toolbar`, `mc-toolbar__search` | Búsqueda y recuento en listados |
+| Tabla | `mc-table`, `mc-table--stack`, `mc-table__main/sub/actions` | Listados (en móvil se apila) |
+| Estado | `mc-status--sent/failed/pending/draft` + `mc-status__dot` | Punto de color en vez de badge |
+| Barra de proporción | `mc-split`, `mc-split__seg--sent/failed/pending` | Resultado de un envío en un vistazo |
+| Cifra | `mc-figure`, `mc-figure__label` | Números grandes (peso 300) |
+| Pila de trabajo | `mc-queue`, `mc-queue__item--todo` | Lo que requiere atención en el dashboard |
+| Accesos | `mc-section` | Secciones del sitio en el dashboard |
+| Formulario | `mc-input`, `mc-select`, `mc-textarea`, `mc-label`, `mc-help`, `mc-check` | Campos |
+| Botón | `mc-btn--primary/ghost/quiet/danger` | Acciones |
+| Estado vacío | `mc-empty`, `mc-empty__icon/title/text` | Cuando no hay nada que mostrar |
+
+### Reglas
+
+1. **Una sola fuente de verdad.** Todo lo nuevo en la intranet usa clases `mc-*`. No
+   introducir `card`, `btn-outline-secondary` ni estilos inline: la coherencia entre
+   módulos depende de que el vocabulary sea el mismo.
+2. **Las pantallas públicas no se tocan.** `templates/accounts/*.html` (login, registro,
+   recuperación de contraseña) son el cara a cara con quien pide cuenta: mantienen su
+   propio lenguaje y su mapa. Solo cambian si hay una razón de negocio para ello.
+3. **El dashboard ordena por urgencia, no por módulo.** Lo que requiere atención va
+   arriba (`.mc-queue`), con borde ámbar si hay algo pendiente; las secciones, abajo.
+4. **Las acciones llevan texto**, no solo iconos. Un botón sin etiqueta obliga a
+   adivinar.
+5. **La vista previa es real.** `/intranet/correos/vista-previa/` usa el mismo render que
+   el envío: lo que se ve antes de mandar es lo que se manda.
+
+---
+
+## 15. Plantillas de correo y listados de receptores
 
 Las plantillas de correo para envíos masivos viven en la base (`EmailTemplate`), no como
 archivos. Se editan desde el admin de Django o desde la intranet, de modo que agregar un
@@ -674,7 +734,7 @@ cae a `render_to_string(template_name)`.
 
 ---
 
-## 15. Constantes de Configuración
+## 16. Constantes de Configuración
 
 ### Capas de colores (DeckGL)
 

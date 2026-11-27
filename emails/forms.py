@@ -18,7 +18,7 @@ class ComposeEmailForm(forms.Form):
         choices=RECIPIENTS_CHOICES,
         label='Destinatarios',
         widget=forms.Select(attrs={
-            'class': 'form-select',
+            'class': 'mc-select',
             'id': 'recipients-type',
         }))
 
@@ -27,7 +27,7 @@ class ComposeEmailForm(forms.Form):
         required=False,
         label='Seleccionar usuarios',
         widget=forms.SelectMultiple(attrs={
-            'class': 'form-select',
+            'class': 'mc-select',
             'size': '8',
         }))
 
@@ -36,15 +36,15 @@ class ComposeEmailForm(forms.Form):
         required=False,
         label='Organización',
         widget=forms.Select(attrs={
-            'class': 'form-select',
+            'class': 'mc-select',
         }))
 
     custom_emails = forms.CharField(
         required=False,
         label='Lista de correos',
         widget=forms.Textarea(attrs={
-            'class': 'form-control',
-            'rows': 8,
+            'class': 'mc-textarea',
+            'rows': 7,
             'placeholder': 'Un correo por línea.\nOpcionalmente: correo@ejemplo.com, Nombre Apellido',
         }),
         help_text='Un correo por línea. Opcionalmente separar nombre con coma.')
@@ -54,7 +54,7 @@ class ComposeEmailForm(forms.Form):
         required=False,
         label='Listado guardado',
         widget=forms.Select(attrs={
-            'class': 'form-select',
+            'class': 'mc-select',
         }),
         help_text='Listado de receptores creado previamente.')
 
@@ -62,7 +62,7 @@ class ComposeEmailForm(forms.Form):
         max_length=200,
         label='Nombre del lote',
         widget=forms.TextInput(attrs={
-            'class': 'form-control',
+            'class': 'mc-input',
             'placeholder': 'Ej: Boletín julio 2026, Invitación evento...',
         }),
         help_text='Nombre descriptivo para identificar este envío en el historial.')
@@ -72,16 +72,16 @@ class ComposeEmailForm(forms.Form):
         label='Plantilla',
         choices=[],
         widget=forms.Select(attrs={
-            'class': 'form-select',
+            'class': 'mc-select',
             'id': 'template-select',
         }),
-        help_text='Plantilla de correo. Elige "Texto libre" para escribir todo a mano.')
+        help_text='Elige "Texto libre" para escribir todo a mano.')
 
     subject = forms.CharField(
         max_length=500,
         label='Asunto',
         widget=forms.TextInput(attrs={
-            'class': 'form-control',
+            'class': 'mc-input',
             'id': 'subject',
         }))
 
@@ -89,7 +89,7 @@ class ComposeEmailForm(forms.Form):
         required=False,
         label='Mensaje',
         widget=forms.Textarea(attrs={
-            'class': 'form-control',
+            'class': 'mc-textarea',
             'rows': 10,
             'id': 'message',
         }),
@@ -151,18 +151,18 @@ class ComposeEmailForm(forms.Form):
 
                 if field_type == 'textarea':
                     widget = forms.Textarea(attrs={
-                        'class': 'form-control', 'rows': 4})
+                        'class': 'mc-textarea', 'rows': 4})
                 elif field_type == 'lines':
                     widget = forms.Textarea(attrs={
-                        'class': 'form-control', 'rows': 5})
+                        'class': 'mc-textarea', 'rows': 5})
                 elif field_type == 'number':
                     widget = forms.TextInput(attrs={
-                        'class': 'form-control', 'type': 'number'})
+                        'class': 'mc-input', 'type': 'number'})
                 elif field_type == 'url':
                     widget = forms.TextInput(attrs={
-                        'class': 'form-control', 'type': 'url'})
+                        'class': 'mc-input', 'type': 'url'})
                 else:
-                    widget = forms.TextInput(attrs={'class': 'form-control'})
+                    widget = forms.TextInput(attrs={'class': 'mc-input'})
 
                 # El campo no se marca como required en el form: la
                 # obligatoriedad se valida en clean() segun la plantilla
@@ -270,6 +270,12 @@ class ComposeEmailForm(forms.Form):
     def get_template_context(self):
         """Variables a pasar al template, en el formato que espera el cuerpo.
 
+        Lee los valores enviados, no los validados: la vista previa debe
+        reflejar lo que el staff está escribiendo aunque el formulario
+        todavía tenga errores (por ejemplo, aún no eligió destinatarios).
+        Lo que no se envió se completa con el valor por defecto de la
+        plantilla.
+
         Las de tipo 'lines' se convierten en listas de strings; el resto
         se pasan como texto.
         """
@@ -278,19 +284,32 @@ class ComposeEmailForm(forms.Form):
         if template is None:
             return context
 
+        defaults = template.default_context()
+
         for variable in template.variables or []:
             name = variable.get('name')
             if not name:
                 continue
-            value = self.cleaned_data.get(
-                self.field_name(template.slug, name))
-            if value is None:
-                continue
+
+            field_name = self.field_name(template.slug, name)
+            value = self.data.get(field_name)
+
+            if value is None or (isinstance(value, str) and not value.strip()):
+                # Sin valor escrito: se usa el de la plantilla.
+                if name not in defaults:
+                    continue
+                value = defaults[name]
+                if isinstance(value, (list, tuple)):
+                    value = ', '.join(str(item) for item in value)
+
             if variable.get('type') == 'lines':
-                context[name] = [
-                    line.strip() for line in str(value).splitlines()
-                    if line.strip()
-                ]
+                if isinstance(value, (list, tuple)):
+                    context[name] = [str(item).strip() for item in value if str(item).strip()]
+                else:
+                    context[name] = [
+                        line.strip() for line in str(value).splitlines()
+                        if line.strip()
+                    ]
             else:
                 context[name] = value
         return context
@@ -337,7 +356,7 @@ class RecipientListForm(forms.ModelForm):
         required=False,
         label='Receptores',
         widget=forms.Textarea(attrs={
-            'class': 'form-control',
+            'class': 'mc-textarea',
             'rows': 12,
             'placeholder': 'Un correo por línea.\nOpcionalmente: correo@ejemplo.cl, Nombre Apellido',
         }),

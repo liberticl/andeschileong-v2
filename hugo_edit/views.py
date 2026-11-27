@@ -20,14 +20,38 @@ def staff_required(u):
 
 @user_passes_test(staff_required, login_url='/login/')
 def intranet_dashboard(request):
+    """Punto de entrada de la intranet.
+
+    Lo que necesita atención va arriba; las secciones, abajo. Se cuentan
+    las cosas que están a medias (borradores, sin publicar) porque un
+    conteo de 'publicadas' no dice si hay trabajo pendiente.
+    """
     from accounts.models import RegistrationRequest
     from emails.models import EmailLog
+
+    actividades = Activity.objects.filter(is_deleted=False)
+    noticias = Noticia.objects.filter(is_deleted=False)
+    estudios = Estudio.objects.filter(is_deleted=False)
+
+    borradores = (actividades.filter(is_published=False).count()
+                  + noticias.filter(is_published=False).count()
+                  + estudios.filter(is_published=False).count())
+
     context = {
-        'actividades_count': Activity.objects.filter(is_deleted=False).count(),
-        'noticias_count': Noticia.objects.filter(is_deleted=False).count(),
-        'estudios_count': Estudio.objects.filter(is_deleted=False).count(),
-        'solicitudes_pendientes_count': RegistrationRequest.objects.filter(status='pending').count(),
-        'emails_pending_count': EmailLog.objects.filter(status='pending').count(),
+        'actividades_count': actividades.count(),
+        'noticias_count': noticias.count(),
+        'estudios_count': estudios.count(),
+        'actividades_borrador': actividades.filter(is_published=False).count(),
+        'noticias_borrador': noticias.filter(is_published=False).count(),
+        'estudios_borrador': estudios.filter(is_published=False).count(),
+        'borradores_total': borradores,
+        'solicitudes_pendientes_count': RegistrationRequest.objects.filter(
+            status='pending').count(),
+        'emails_pending_count': EmailLog.objects.filter(
+            status='pending').count(),
+        'emails_failed_count': EmailLog.objects.filter(
+            status='failed').count(),
+        'recientes_actividades': actividades.order_by('-date')[:5],
     }
     return render(request, 'hugo_edit/intranet.html', context)
 

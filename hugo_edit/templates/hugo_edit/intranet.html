@@ -1,88 +1,123 @@
-{% extends 'base.html' %}
+{% extends 'intranet_base.html' %}
 
-{% block content %}
-<style>
-    .intranet-card {
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-    .intranet-card:hover {
-        transform: scale(1.05);
-        box-shadow: 0 8px 25px rgba(0,0,0,0.15) !important;
-    }
-</style>
-<div class="container mt-5 pt-5 mb-5">
-    <div class="row mb-4">
-        <div class="col-12 text-center">
-            <h1 style="font-family: 'Urbanist', sans-serif; font-weight: 700;">INTRANET</h1>
-            <p class="text-muted">Panel de control de Andes Chile ONG</p>
-        </div>
-    </div>
+{% comment %}
+Portada de la intranet.
 
-    <div class="row justify-content-center g-4">
-        <!-- Actividades -->
-        <div class="col-md-4 mb-3">
-            <a href="{% url 'hugo_activity_list' %}" class="text-decoration-none d-block h-100" style="color: inherit;">
-                <div class="card intranet-card shadow-sm h-100 border-0" style="border-radius: 15px; overflow: hidden;">
-                    <div class="card-body text-center p-5">
-                        <i class="fa fa-calendar-check-o mb-3" style="font-size: 4rem; color: #2241a8;"></i>
-                        <h3 class="card-title font-weight-bold text-dark" style="font-family: 'Urbanist', sans-serif;">Actividades</h3>
-                        <p class="card-text text-muted">{{ actividades_count }} publicadas</p>
-                    </div>
-                </div>
-            </a>
-        </div>
+Dos bloques con funciones distintas:
+  1. La pila: lo que requiere atención (solicitudes, envíos con
+     problemas, borradores sin publicar).
+  2. Las secciones: acceso uniforme al contenido.
+{% endcomment %}
 
-        <!-- Noticias -->
-        <div class="col-md-4 mb-3">
-            <a href="{% url 'hugo_noticia_list' %}" class="text-decoration-none d-block h-100" style="color: inherit;">
-                <div class="card intranet-card shadow-sm h-100 border-0" style="border-radius: 15px; overflow: hidden;">
-                    <div class="card-body text-center p-5">
-                        <i class="fa fa-newspaper-o mb-3" style="font-size: 4rem; color: #2241a8;"></i>
-                        <h3 class="card-title font-weight-bold text-dark" style="font-family: 'Urbanist', sans-serif;">Noticias</h3>
-                        <p class="card-text text-muted">{{ noticias_count }} publicadas</p>
-                    </div>
-                </div>
-            </a>
-        </div>
+{% block title_icon %}fa-th-large{% endblock %}
+{% block title %}Intranet{% endblock %}
+{% block subtitle %}Panel de control de Andes Chile ONG.{% endblock %}
 
-        <!-- Estudios -->
-        <div class="col-md-4 mb-3">
-            <a href="{% url 'hugo_estudio_list' %}" class="text-decoration-none d-block h-100" style="color: inherit;">
-                <div class="card intranet-card shadow-sm h-100 border-0" style="border-radius: 15px; overflow: hidden;">
-                    <div class="card-body text-center p-5">
-                        <i class="fa fa-bar-chart mb-3" style="font-size: 4rem; color: #2241a8;"></i>
-                        <h3 class="card-title font-weight-bold text-dark" style="font-family: 'Urbanist', sans-serif;">Estudios</h3>
-                        <p class="card-text text-muted">{{ estudios_count }} publicados</p>
-                    </div>
-                </div>
-            </a>
-        </div>
+{% block content_body %}
 
-        <!-- Solicitudes de Registro -->
-        <div class="col-md-4 mb-3">
-            <a href="{% url 'hugo_registration_request_list' %}" class="text-decoration-none d-block h-100" style="color: inherit;">
-                <div class="card intranet-card shadow-sm h-100 border-0" style="border-radius: 15px; overflow: hidden;">
-                    <div class="card-body text-center p-5">
-                        <i class="fa fa-user-plus mb-3" style="font-size: 4rem; color: #2241a8;"></i>
-                        <h3 class="card-title font-weight-bold text-dark" style="font-family: 'Urbanist', sans-serif;">Solicitudes</h3>
-                        <p class="card-text text-muted">{{ solicitudes_pendientes_count }} pendientes</p>
-                    </div>
-                </div>
-            </a>
-        </div>
+<!-- ============ Pila de trabajo ============ -->
+<h2 class="mc-panel__title" style="margin: 0 0 14px;">
+    <i class="fa fa-list-check"></i>Requiere tu atención
+</h2>
 
-        <!-- Correos -->
-        <div class="col-md-4 mb-3">
-            <a href="{% url 'email_logs' %}" class="text-decoration-none d-block h-100" style="color: inherit;">
-                <div class="card intranet-card shadow-sm h-100 border-0" style="border-radius: 15px; overflow: hidden;">
-                    <div class="card-body text-center p-5">
-                        <i class="fa fa-envelope-o mb-3" style="font-size: 4rem; color: #2241a8;"></i>
-                        <h3 class="card-title font-weight-bold text-dark" style="font-family: 'Urbanist', sans-serif;">Correos</h3>
-                        <p class="card-text text-muted">Envío masivo</p>
-                    </div>
-                </div>
-            </a>
+<div class="mc-queue" style="margin-bottom: 34px;">
+
+    <a class="mc-queue__item {% if solicitudes_pendientes_count > 0 %}mc-queue__item--todo{% endif %}"
+       href="{% url 'hugo_registration_request_list' %}">
+        <div class="mc-queue__label">
+            <i class="fa fa-user-plus"></i>Solicitudes de registro
         </div>
-    </div>
+        <div class="mc-queue__count">{{ solicitudes_pendientes_count }}</div>
+        <div class="mc-queue__hint">
+            {% if solicitudes_pendientes_count > 0 %}
+            Pendientes de revisar
+            {% else %}
+            Ninguna pendiente
+            {% endif %}
+        </div>
+    </a>
+
+    <a class="mc-queue__item {% if emails_failed_count > 0 %}mc-queue__item--todo{% endif %}"
+       href="{% url 'email_logs' %}">
+        <div class="mc-queue__label">
+            <i class="fa fa-envelope-o"></i>Envíos con problemas
+        </div>
+        <div class="mc-queue__count">{{ emails_failed_count }}</div>
+        <div class="mc-queue__hint">
+            {% if emails_failed_count > 0 %}
+            fallaron y se pueden reintentar
+            {% elif emails_pending_count > 0 %}
+            {{ emails_pending_count }} en cola de envío
+            {% else %}
+            Todos los envíos salieron bien
+            {% endif %}
+        </div>
+    </a>
+
+    <a class="mc-queue__item {% if borradores_total > 0 %}mc-queue__item--todo{% endif %}"
+       href="{% url 'hugo_activity_list' %}">
+        <div class="mc-queue__label">
+            <i class="fa fa-pencil-square-o"></i>Borradores sin publicar
+        </div>
+        <div class="mc-queue__count">{{ borradores_total }}</div>
+        <div class="mc-queue__hint">
+            {% if borradores_total > 0 %}
+            el público no los ve todavía
+            {% else %}
+            Todo el contenido está publicado
+            {% endif %}
+        </div>
+    </a>
 </div>
+
+<!-- ============ Secciones ============ -->
+<h2 class="mc-panel__title" style="margin: 0 0 14px;">
+    <i class="fa fa-layer-group"></i>Contenido del sitio
+</h2>
+
+<div class="mc-sections">
+    <a class="mc-section" href="{% url 'hugo_activity_list' %}">
+        <i class="fa fa-calendar-check-o mc-section__icon"></i>
+        <h3 class="mc-section__name">Actividades</h3>
+        <p class="mc-section__hint">Cicletadas, foros y refugios</p>
+        <div class="mc-section__meta">
+            {{ actividades_count }} publicadas
+            {% if actividades_borrador %}
+            · {{ actividades_borrador }} borradores
+            {% endif %}
+        </div>
+    </a>
+
+    <a class="mc-section" href="{% url 'hugo_noticia_list' %}">
+        <i class="fa fa-newspaper-o mc-section__icon"></i>
+        <h3 class="mc-section__name">Noticias</h3>
+        <p class="mc-section__hint">Comunicados y prensa</p>
+        <div class="mc-section__meta">
+            {{ noticias_count }} publicadas
+            {% if noticias_borrador %}
+            · {{ noticias_borrador }} borradores
+            {% endif %}
+        </div>
+    </a>
+
+    <a class="mc-section" href="{% url 'hugo_estudio_list' %}">
+        <i class="fa fa-bar-chart mc-section__icon"></i>
+        <h3 class="mc-section__name">Estudios</h3>
+        <p class="mc-section__hint">Análisis de movilidad</p>
+        <div class="mc-section__meta">
+            {{ estudios_count }} publicados
+            {% if estudios_borrador %}
+            · {{ estudios_borrador }} borradores
+            {% endif %}
+        </div>
+    </a>
+
+    <a class="mc-section" href="{% url 'email_compose' %}">
+        <i class="fa fa-envelope-o mc-section__icon"></i>
+        <h3 class="mc-section__name">Correos</h3>
+        <p class="mc-section__hint">Envío masivo a socios</p>
+        <div class="mc-section__meta">Plantillas y listados de receptores</div>
+    </a>
+</div>
+
 {% endblock %}

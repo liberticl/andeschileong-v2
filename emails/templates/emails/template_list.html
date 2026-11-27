@@ -1,0 +1,78 @@
+{% extends 'emails/base_mail.html' %}
+
+{% block title_icon %}fa-file-text-o{% endblock %}
+{% block title %}Plantillas{% endblock %}
+{% block subtitle %}Los moldes de correo que usas para los envíos. Edita su contenido y sus datos.{% endblock %}
+{% block nav %}templates{% endblock %}
+
+{% block mail_content %}
+
+{% if templates %}
+<div class="mc-templates">
+    {% for template in templates %}
+    <article class="mc-template">
+        <div class="mc-template__head">
+            <h2 class="mc-template__name">{{ template.name }}</h2>
+            {% if not template.is_active %}
+            <span class="mc-status mc-status--failed">
+                <span class="mc-status__dot"></span>Inactiva
+            </span>
+            {% endif %}
+        </div>
+
+        {% if template.description %}
+        <p class="mc-template__desc">{{ template.description }}</p>
+        {% else %}
+        <p class="mc-template__desc mc-text-muted">Sin descripción.</p>
+        {% endif %}
+
+        {% if template.variables %}
+        <div class="mc-template__vars">
+            {% for variable in template.variables %}
+            <span class="mc-template__var {% if variable.required %}mc-template__var--required{% endif %}"
+                  title="{{ variable.label }}{% if variable.help_text %}: {{ variable.help_text }}{% endif %}">
+                {{ variable.label }}{% if variable.required %} *{% endif %}
+            </span>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="mc-template__vars">
+            <span class="mc-template__var">Sin variables</span>
+        </div>
+        {% endif %}
+
+        <div class="mc-actions mc-template__actions">
+            <a class="mc-btn mc-btn--ghost mc-btn--sm"
+               href="{% url 'email_template_edit' template.pk %}">
+                <i class="fa fa-edit"></i>Editar
+            </a>
+            <a class="mc-btn mc-btn--quiet mc-btn--sm" href="{% url 'email_compose' %}">
+                <i class="fa fa-paper-plane"></i>Usar
+            </a>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+
+<p class="mc-help" style="margin-top: 20px;">
+    Las plantillas marcadas con <span style="color: var(--mc-err);">*</span>
+    piden ese dato antes de enviar. El contenido se edita como HTML con la
+    sintaxis de plantillas de Django, por ejemplo
+    {% verbatim %}{{ year }}{% endverbatim %}.
+</p>
+{% else %}
+<div class="mc-panel">
+    <div class="mc-empty">
+        <i class="fa fa-file-text-o mc-empty__icon"></i>
+        <p class="mc-empty__title">No hay plantillas</p>
+        <p class="mc-empty__text">
+            Crea una para reutilizarla en cada envío.
+        </p>
+        <a class="mc-btn mc-btn--primary" href="{% url 'email_template_create' %}">
+            <i class="fa fa-plus"></i>Crear plantilla
+        </a>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

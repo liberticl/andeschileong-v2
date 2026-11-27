@@ -1,82 +1,66 @@
-{% extends 'base.html' %}
+{% extends 'emails/base_mail.html' %}
 
-{% block content %}
-<div class="container mt-5 pt-5 mb-5">
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex align-items-center justify-content-between">
-                <div>
-                    <h1 style="font-family: 'Urbanist', sans-serif; font-weight: 700; font-size: 1.8rem;">
-                        <i class="fa fa-list me-2"></i>Listados de Receptores
-                    </h1>
-                    <p class="text-muted mb-0">
-                        Listas de destinatarios reutilizables entre envíos
-                    </p>
-                </div>
-                <div class="d-flex gap-2">
-                    <a href="{% url 'email_compose' %}" class="btn btn-primary btn-sm">
-                        <i class="fa fa-paper-plane me-1"></i>Enviar
-                    </a>
-                </div>
+{% block title_icon %}fa-list{% endblock %}
+{% block title %}Listados de receptores{% endblock %}
+{% block subtitle %}Guarda una lista de destinatarios y reutilízala en cada envío.{% endblock %}
+{% block nav %}lists{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--primary mc-btn--sm" href="{% url 'email_recipient_list_create' %}">
+    <i class="fa fa-plus"></i>Nuevo listado
+</a>
+{% endblock %}
+
+{% block mail_content %}
+
+{% if messages %}
+{% for message in messages %}
+<div class="mc-alert mc-alert--info">{{ message }}</div>
+{% endfor %}
+{% endif %}
+
+{% if lists %}
+<div class="mc-list">
+    {% for list in lists %}
+    <div class="mc-list__row">
+        <div class="mc-list__main">
+            <div class="mc-list__name">{{ list.name }}</div>
+            {% if list.description %}
+            <div class="mc-list__desc">{{ list.description }}</div>
+            {% endif %}
+        </div>
+        <div class="mc-list__count">
+            <div class="mc-list__count-num">{{ list.recipient_count }}</div>
+            <div class="mc-list__count-label">
+                {{ "receptor"|pluralize:"es" }}
             </div>
         </div>
-    </div>
-
-    {% if messages %}
-    {% for message in messages %}
-    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <div class="mc-actions">
+            <a class="mc-btn mc-btn--quiet mc-btn--sm"
+               href="{% url 'email_recipient_list_edit' list.pk %}">
+                <i class="fa fa-edit"></i>Editar
+            </a>
+            <a class="mc-btn mc-btn--ghost mc-btn--sm" href="{% url 'email_compose' %}">
+                <i class="fa fa-paper-plane"></i>Enviar
+            </a>
+        </div>
     </div>
     {% endfor %}
-    {% endif %}
-
-    <div class="row justify-content-center">
-        <div class="col-md-12">
-            <div class="card shadow-sm border-0 mb-3" style="border-radius: 12px;">
-                <div class="card-body">
-                    <h5 class="mb-1">Crear un listado</h5>
-                    <p class="text-muted mb-3">
-                        Pega los correos, uno por línea. El nombre es opcional.
-                    </p>
-                    <a href="{% url 'email_recipient_list_create' %}" class="btn btn-primary btn-sm">
-                        <i class="fa fa-plus me-1"></i>Nuevo listado
-                    </a>
-                </div>
-            </div>
-
-            {% for list in lists %}
-            <div class="card shadow-sm border-0 mb-3" style="border-radius: 12px;">
-                <div class="card-body d-flex align-items-center justify-content-between">
-                    <div>
-                        <h5 class="mb-1">{{ list.name }}</h5>
-                        {% if list.description %}
-                        <p class="text-muted mb-1">{{ list.description }}</p>
-                        {% endif %}
-                        <small class="text-muted">
-                            {{ list.recipient_count }} receptor{{ list.recipient_count|pluralize }}
-                        </small>
-                    </div>
-                    <div class="d-flex gap-2">
-                        <a href="{% url 'email_recipient_list_edit' list.pk %}" class="btn btn-outline-secondary btn-sm">
-                            <i class="fa fa-edit me-1"></i>Editar
-                        </a>
-                        <a href="{% url 'email_compose' %}" class="btn btn-primary btn-sm">
-                            <i class="fa fa-paper-plane me-1"></i>Enviar
-                        </a>
-                    </div>
-                </div>
-            </div>
-            {% empty %}
-            <div class="text-center py-5">
-                <i class="fa fa-list text-muted" style="font-size: 3rem;"></i>
-                <p class="text-muted mt-3">No hay listados de receptores.</p>
-                <p class="text-muted">
-                    Crea uno para reutilizarlo en varios envíos.
-                </p>
-            </div>
-            {% endfor %}
-        </div>
+</div>
+{% else %}
+<div class="mc-panel">
+    <div class="mc-empty">
+        <i class="fa fa-list mc-empty__icon"></i>
+        <p class="mc-empty__title">No hay listados guardados</p>
+        <p class="mc-empty__text">
+            Un listado guarda los correos de un grupo, por ejemplo quienes
+           confirmaron asistencia a un evento.
+        </p>
+        <a class="mc-btn mc-btn--primary" href="{% url 'email_recipient_list_create' %}">
+            <i class="fa fa-plus"></i>Crear el primero
+        </a>
     </div>
 </div>
+{% endif %}
+
 {% endblock %}

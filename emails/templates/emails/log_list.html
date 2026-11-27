@@ -1,93 +1,75 @@
-{% extends 'base.html' %}
+{% extends 'emails/base_mail.html' %}
 
-{% block content %}
-<div class="container mt-5 pt-5 mb-5">
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex align-items-center justify-content-between">
-                <div>
-                    <h1 style="font-family: 'Urbanist', sans-serif; font-weight: 700; font-size: 1.8rem;">
-                        <i class="fa fa-history me-2"></i>Historial de Correos
-                    </h1>
-                    <p class="text-muted mb-0">Lotes de envío registrados</p>
-                </div>
-                <a href="{% url 'email_compose' %}" class="btn btn-primary btn-sm">
-                    <i class="fa fa-plus me-1"></i>Nuevo envío
-                </a>
-            </div>
+{% block title_icon %}fa-history{% endblock %}
+{% block title %}Historial de envíos{% endblock %}
+{% block subtitle %}Cada lote con su resultado: cuántos salieron, cuántos fallaron.{% endblock %}
+{% block nav %}logs{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--primary mc-btn--sm" href="{% url 'email_compose' %}">
+    <i class="fa fa-plus"></i>Nuevo envío
+</a>
+{% endblock %}
+
+{% block mail_content %}
+
+{% if batches %}
+<div class="mc-list">
+    {% for batch in batches %}
+    <a class="mc-batch" href="{% url 'email_log_detail' batch.batch_id %}">
+        <div class="mc-batch__main">
+            <span class="mc-batch__title">{{ batch.batch_label|default:"Sin nombre" }}</span>
+            <span class="mc-batch__meta">
+                <span>{{ batch.fecha|date:"d/m/Y H:i" }}</span>
+                <span class="mc-batch__sep"></span>
+                <span>{{ batch.sent_by_email|default:"—" }}</span>
+                {% if batch.failed > 0 %}
+                <span class="mc-batch__sep"></span>
+                <span class="mc-status mc-status--failed">
+                    <span class="mc-status__dot"></span>{{ batch.failed }} fallidos
+                </span>
+                {% endif %}
+                {% if batch.pending > 0 %}
+                <span class="mc-batch__sep"></span>
+                <span class="mc-status mc-status--pending">
+                    <span class="mc-status__dot"></span>{{ batch.pending }} pendientes
+                </span>
+                {% endif %}
+            </span>
         </div>
-    </div>
 
-    <div class="row justify-content-center">
-        <div class="col-md-12">
-            {% if batches %}
-            <div class="card shadow-sm border-0" style="border-radius: 15px;">
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead style="background: #f8f9fa;">
-                            <tr>
-                                <th>Lote</th>
-                                <th class="text-center">Total</th>
-                                <th class="text-center">Enviados</th>
-                                <th class="text-center">Fallidos</th>
-                                <th class="text-center">Pendientes</th>
-                                <th>Enviado por</th>
-                                <th>Fecha</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for batch in batches %}
-                            <tr>
-                                <td>
-                                    <strong>{{ batch.batch_label|default:"Sin nombre" }}</strong>
-                                    <br>
-                                    <small class="text-muted">{{ batch.batch_id|truncatechars:8 }}</small>
-                                </td>
-                                <td class="text-center">
-                                    <span class="badge bg-secondary">{{ batch.total }}</span>
-                                </td>
-                                <td class="text-center">
-                                    <span class="badge bg-success">{{ batch.sent }}</span>
-                                </td>
-                                <td class="text-center">
-                                    {% if batch.failed > 0 %}
-                                    <span class="badge bg-danger">{{ batch.failed }}</span>
-                                    {% else %}
-                                    <span class="badge bg-light text-dark">0</span>
-                                    {% endif %}
-                                </td>
-                                <td class="text-center">
-                                    {% if batch.pending > 0 %}
-                                    <span class="badge bg-warning text-dark">{{ batch.pending }}</span>
-                                    {% else %}
-                                    <span class="badge bg-light text-dark">0</span>
-                                    {% endif %}
-                                </td>
-                                <td><small>{{ batch.sent_by_email|default:"-" }}</small></td>
-                                <td><small>{{ batch.fecha|date:"d/m/Y H:i" }}</small></td>
-                                <td>
-                                    <a href="{% url 'email_log_detail' batch.batch_id %}"
-                                       class="btn btn-outline-primary btn-sm">
-                                        <i class="fa fa-eye"></i>
-                                    </a>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+        <div class="mc-batch__meter">
+            {% if batch.total %}
+            <div class="mc-split" role="img"
+                 aria-label="{{ batch.sent }} enviados, {{ batch.failed }} fallidos, {{ batch.pending }} pendientes de {{ batch.total }}">
+                <span class="mc-split__seg mc-split__seg--sent"
+                      style="width: {% widthratio batch.sent batch.total 100 %}%"></span>
+                <span class="mc-split__seg mc-split__seg--failed"
+                      style="width: {% widthratio batch.failed batch.total 100 %}%"></span>
+                <span class="mc-split__seg mc-split__seg--pending"
+                      style="width: {% widthratio batch.pending batch.total 100 %}%"></span>
             </div>
             {% else %}
-            <div class="text-center py-5">
-                <i class="fa fa-inbox text-muted" style="font-size: 3rem;"></i>
-                <p class="text-muted mt-3">No hay envíos registrados aún.</p>
-                <a href="{% url 'email_compose' %}" class="btn btn-primary">
-                    <i class="fa fa-plus me-1"></i>Primer envío
-                </a>
-            </div>
+            <div class="mc-split"></div>
             {% endif %}
         </div>
+
+        <div class="mc-batch__count">{{ batch.sent }}/{{ batch.total }}</div>
+        <i class="fa fa-chevron-right" style="color: #c2c7d2; font-size: 0.85rem;"></i>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="mc-panel">
+    <div class="mc-empty">
+        <i class="fa fa-inbox mc-empty__icon"></i>
+        <p class="mc-empty__title">Todavía no hay envíos</p>
+        <p class="mc-empty__text">Cuando envíes un correo, el lote aparecerá aquí.</p>
+        <a class="mc-btn mc-btn--primary" href="{% url 'email_compose' %}">
+            <i class="fa fa-paper-plane"></i>Armar el primer envío
+        </a>
     </div>
 </div>
+{% endif %}
+
 {% endblock %}

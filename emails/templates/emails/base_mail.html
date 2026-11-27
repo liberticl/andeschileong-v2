@@ -1,0 +1,39 @@
+{% extends 'intranet_base.html' %}
+
+{% comment %}
+Base de la consola de correos (/intranet/correos/*).
+
+Extiende la base general de la intranet, de modo que el módulo de correos
+comparte encabezado, navegación y sistema visual con el resto.
+
+El bloque 'mail_content' va dentro de la navegación de la sección.
+{% endcomment %}
+
+{% block content_body %}
+
+<nav class="mc-nav" aria-label="Secciones de la consola de correos">
+    <a class="mc-nav__link {% if nav == 'compose' %}mc-nav__link--active{% endif %}"
+       href="{% url 'email_compose' %}">
+        <i class="fa fa-paper-plane"></i>Enviar
+    </a>
+    <a class="mc-nav__link {% if nav == 'logs' %}mc-nav__link--active{% endif %}"
+       href="{% url 'email_logs' %}">
+        <i class="fa fa-history"></i>Historial
+    </a>
+    <a class="mc-nav__link {% if nav == 'templates' %}mc-nav__link--active{% endif %}"
+       href="{% url 'email_templates' %}">
+        <i class="fa fa-file-text-o"></i>Plantillas
+    </a>
+    <a class="mc-nav__link {% if nav == 'lists' %}mc-nav__link--active{% endif %}"
+       href="{% url 'email_recipient_lists' %}">
+        <i class="fa fa-list"></i>Receptores
+    </a>
+    <a class="mc-nav__link {% if nav == 'accounts' %}mc-nav__link--active{% endif %}"
+       href="{% url 'email_sender_accounts' %}">
+        <i class="fa fa-user-secret"></i>Cuentas
+    </a>
+</nav>
+
+{% block mail_content %}{% endblock %}
+
+{% endblock %}

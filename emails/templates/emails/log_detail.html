@@ -1,150 +1,149 @@
-{% extends 'base.html' %}
+{% extends 'emails/base_mail.html' %}
 
-{% block content %}
-<div class="container mt-5 pt-5 mb-5">
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex align-items-center justify-content-between">
-                <div>
-                    <h1 style="font-family: 'Urbanist', sans-serif; font-weight: 700; font-size: 1.8rem;">
-                        <i class="fa fa-envelope me-2"></i>{{ batch_label|default:"Detalle de envío" }}
-                    </h1>
-                    <p class="text-muted mb-0">Lote: {{ batch_id|truncatechars:8 }}</p>
+{% block title_icon %}fa-envelope{% endblock %}
+{% block title %}{{ batch_label|default:"Detalle del envío" }}{% endblock %}
+{% block subtitle %}Lote {{ batch_id|truncatechars:8 }} · enviado el {{ first_log.created_at|date:"d/m/Y H:i" }}{% endblock %}
+{% block nav %}logs{% endblock %}
+
+{% block head_actions %}
+{% if stats.failed > 0 %}
+<form method="post" action="{% url 'email_retry_failed' batch_id %}" style="display: inline;">
+    {% csrf_token %}
+    <button type="submit" class="mc-btn mc-btn--ghost mc-btn--sm"
+            onclick="return confirm('¿Reintentar los {{ stats.failed }} envíos fallidos?')">
+        <i class="fa fa-refresh"></i>Reintentar {{ stats.failed }}
+    </button>
+</form>
+{% endif %}
+<a class="mc-btn mc-btn--quiet mc-btn--sm" href="{% url 'email_logs' %}">
+    <i class="fa fa-arrow-left"></i>Historial
+</a>
+{% endblock %}
+
+{% block mail_content %}
+
+<!-- Cifras: una fila de números, no cuatro tarjetas iguales -->
+<div class="mc-panel" style="margin-bottom: 22px;">
+    <div class="mc-panel__body">
+        <div class="mc-figures">
+            <div>
+                <div class="mc-figure">{{ stats.total }}</div>
+                <span class="mc-figure__label">Destinatarios</span>
+            </div>
+            <div>
+                <div class="mc-figure mc-figure--ok">{{ stats.sent }}</div>
+                <span class="mc-figure__label">Enviados</span>
+            </div>
+            <div>
+                <div class="mc-figure {% if stats.failed %}mc-figure--err{% endif %}">{{ stats.failed }}</div>
+                <span class="mc-figure__label">Fallidos</span>
+            </div>
+            <div>
+                <div class="mc-figure {% if stats.pending %}mc-figure--warn{% endif %}">{{ stats.pending }}</div>
+                <span class="mc-figure__label">Pendientes</span>
+            </div>
+        </div>
+
+        {% if stats.total %}
+        <div class="mc-split" style="margin-top: 18px; height: 10px;"
+             role="img" aria-label="{{ stats.sent }} enviados de {{ stats.total }}">
+            <span class="mc-split__seg mc-split__seg--sent"
+                  style="width: {% widthratio stats.sent stats.total 100 %}%"></span>
+            <span class="mc-split__seg mc-split__seg--failed"
+                  style="width: {% widthratio stats.failed stats.total 100 %}%"></span>
+            <span class="mc-split__seg mc-split__seg--pending"
+                  style="width: {% widthratio stats.pending stats.total 100 %}%"></span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="mc-compose">
+    <!-- El correo que salió -->
+    <div>
+        <div class="mc-panel mc-panel--flush">
+            <div class="mc-panel__head">
+                <h2 class="mc-panel__title">
+                    <i class="fa fa-file-text-o"></i>Correo enviado
+                </h2>
+                {% if preview_subject %}
+                <span class="mc-panel__hint">{{ preview_subject }}</span>
+                {% endif %}
+            </div>
+            <div style="padding: 16px; background: var(--mc-paper);">
+                {% if preview_html %}
+                <iframe sandbox="" srcdoc="{{ preview_html|force_escape }}"
+                        style="width: 100%; height: 560px; border: 1px solid var(--mc-hairline); border-radius: var(--mc-radius-sm); background: #fff; display: block;"
+                        title="Previsualización del correo"></iframe>
+                {% else %}
+                <div class="mc-alert mc-alert--error" style="margin: 0;">
+                    No hay contenido para previsualizar.
                 </div>
-                <div class="d-flex gap-2">
-                    {% if stats.failed > 0 %}
-                    <form method="post" action="{% url 'email_retry_failed' batch_id %}">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-warning btn-sm"
-                                onclick="return confirm('Reintentar envíos fallidos?')">
-                            <i class="fa fa-refresh me-1"></i>Reintentar fallidos ({{ stats.failed }})
-                        </button>
-                    </form>
-                    {% endif %}
-                    <a href="{% url 'email_logs' %}" class="btn btn-outline-secondary btn-sm">
-                        <i class="fa fa-arrow-left me-1"></i>Volver
-                    </a>
-                </div>
+                {% endif %}
             </div>
         </div>
     </div>
 
-    <!-- Stats -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm text-center" style="border-radius: 12px;">
-                <div class="card-body">
-                    <h3 class="mb-0">{{ stats.total }}</h3>
-                    <small class="text-muted">Total</small>
-                </div>
-            </div>
+    <!-- Quién lo recibió -->
+    <div class="mc-panel mc-panel--flush">
+        <div class="mc-panel__head">
+            <h2 class="mc-panel__title">
+                <i class="fa fa-users"></i>Destinatarios
+            </h2>
+            <span class="mc-panel__hint">{{ logs|length }} en total</span>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm text-center" style="border-radius: 12px;">
-                <div class="card-body">
-                    <h3 class="mb-0 text-success">{{ stats.sent }}</h3>
-                    <small class="text-muted">Enviados</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm text-center" style="border-radius: 12px;">
-                <div class="card-body">
-                    <h3 class="mb-0 text-danger">{{ stats.failed }}</h3>
-                    <small class="text-muted">Fallidos</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm text-center" style="border-radius: 12px;">
-                <div class="card-body">
-                    <h3 class="mb-0 text-warning">{{ stats.pending }}</h3>
-                    <small class="text-muted">Pendientes</small>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Previsualización -->
-    <div class="row mb-4" id="preview">
-        <div class="col-md-12">
-            <div class="card shadow-sm border-0" style="border-radius: 15px;">
-                <div class="card-header bg-white d-flex align-items-center justify-content-between"
-                     style="border-radius: 15px 15px 0 0;">
-                    <strong><i class="fa fa-eye me-1"></i>Previsualización del correo</strong>
-                    {% if preview_subject %}
-                    <small class="text-muted">{{ preview_subject }}</small>
-                    {% endif %}
-                </div>
-                <div class="card-body">
-                    {% if preview_html %}
-                    <iframe sandbox="" srcdoc="{{ preview_html|force_escape }}"
-                            style="width: 100%; min-height: 400px; border: 1px solid #dee2e6; border-radius: 8px; background: #fff;"
-                            title="Previsualización del correo"></iframe>
-                    {% else %}
-                    <div class="alert alert-warning mb-0">
-                        Sin contenido para previsualizar (message_body vacío).
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Log entries -->
-    <div class="row justify-content-center">
-        <div class="col-md-12">
-            <div class="card shadow-sm border-0" style="border-radius: 15px;">
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead style="background: #f8f9fa;">
-                                <tr>
-                                    <th>Estado</th>
-                                    <th>Correo</th>
-                                    <th>Nombre</th>
-                                    <th>Cuenta</th>
-                                    <th>Enviado</th>
-                                    <th>Error</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for log in logs %}
-                                <tr>
-                                    <td>
-                                        {% if log.status == 'sent' %}
-                                        <span class="badge bg-success">Enviado</span>
-                                        {% elif log.status == 'failed' %}
-                                        <span class="badge bg-danger">Fallido</span>
-                                        {% else %}
-                                        <span class="badge bg-warning text-dark">Pendiente</span>
-                                        {% endif %}
-                                    </td>
-                                    <td><small>{{ log.recipient_email }}</small></td>
-                                    <td><small>{{ log.recipient_name|default:"-" }}</small></td>
-                                    <td><small>{{ log.sender_account|default:"-" }}</small></td>
-                                    <td>
-                                        <small>
-                                        {% if log.sent_at %}
-                                            {{ log.sent_at|date:"d/m/Y H:i:s" }}
-                                        {% else %}-{% endif %}
-                                        </small>
-                                    </td>
-                                    <td>
-                                        {% if log.error_message %}
-                                        <small class="text-danger" title="{{ log.error_message }}">
-                                            {{ log.error_message|truncatechars:50 }}
-                                        </small>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+        <div style="max-height: 560px; overflow-y: auto;">
+            <table class="mc-table">
+                <thead>
+                    <tr>
+                        <th>Estado</th>
+                        <th>Correo</th>
+                        <th>Enviado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td>
+                            {% if log.status == 'sent' %}
+                            <span class="mc-status mc-status--sent">
+                                <span class="mc-status__dot"></span>Enviado
+                            </span>
+                            {% elif log.status == 'failed' %}
+                            <span class="mc-status mc-status--failed">
+                                <span class="mc-status__dot"></span>Fallido
+                            </span>
+                            {% else %}
+                            <span class="mc-status mc-status--pending">
+                                <span class="mc-status__dot"></span>Pendiente
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="mc-table__main">{{ log.recipient_email }}</div>
+                            {% if log.recipient_name %}
+                            <div class="mc-table__sub">{{ log.recipient_name }}</div>
+                            {% endif %}
+                            {% if log.error_message %}
+                            <div class="mc-table__sub" style="color: var(--mc-err);"
+                                 title="{{ log.error_message }}">
+                                {{ log.error_message|truncatechars:70 }}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td class="mc-table__sub">
+                            {% if log.sent_at %}
+                                {{ log.sent_at|date:"d/m H:i" }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
+
 {% endblock %}

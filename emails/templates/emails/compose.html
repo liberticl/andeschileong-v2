@@ -11,9 +11,14 @@
                     </h1>
                     <p class="text-muted mb-0">Envía correos a usuarios o listas externas</p>
                 </div>
-                <a href="{% url 'email_logs' %}" class="btn btn-outline-secondary btn-sm">
-                    <i class="fa fa-history me-1"></i>Historial
-                </a>
+                <div class="d-flex gap-2">
+                    <a href="{% url 'email_recipient_lists' %}" class="btn btn-outline-secondary btn-sm">
+                        <i class="fa fa-list me-1"></i>Listados
+                    </a>
+                    <a href="{% url 'email_logs' %}" class="btn btn-outline-secondary btn-sm">
+                        <i class="fa fa-history me-1"></i>Historial
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -77,6 +82,20 @@
                             {% endif %}
                         </div>
 
+                        <!-- Listado guardado -->
+                        <div class="mb-3" id="field-saved-list" style="display: none;">
+                            <label class="form-label fw-bold">Listado de receptores</label>
+                            {{ form.recipient_list }}
+                            {% if form.recipient_list.help_text %}
+                            <small class="form-text text-muted">{{ form.recipient_list.help_text }}</small>
+                            {% endif %}
+                            <div class="mt-2">
+                                <a href="{% url 'email_recipient_list_create' %}" class="btn btn-outline-secondary btn-sm">
+                                    <i class="fa fa-plus me-1"></i>Crear un listado
+                                </a>
+                            </div>
+                        </div>
+
                         <!-- Nombre del lote -->
                         <div class="mb-3">
                             <label for="batch_label" class="form-label fw-bold">
@@ -88,14 +107,47 @@
                             {% endif %}
                         </div>
 
+                        <!-- Plantilla -->
+                        <div class="mb-3">
+                            <label for="template-select" class="form-label fw-bold">
+                                Plantilla
+                            </label>
+                            {{ form.template }}
+                            {% if form.template.help_text %}
+                            <small class="form-text text-muted">{{ form.template.help_text }}</small>
+                            {% endif %}
+                            <div id="template-description" class="form-text text-muted"></div>
+                        </div>
+
                         <!-- Asunto -->
                         <div class="mb-3">
                             <label for="subject" class="form-label fw-bold">Asunto</label>
                             {{ form.subject }}
                         </div>
 
-                        <!-- Mensaje -->
-                        <div class="mb-4">
+                        <!-- Variables de la plantilla -->
+                        <div id="template-variables" style="display: none;">
+                            <hr class="my-4">
+                            <h6 class="fw-bold mb-3">Datos de la plantilla</h6>
+                            {% for group in form.template_variable_groups %}
+                            <div class="template-variable-group" data-slug="{{ group.slug }}" style="display: none;">
+                                {% for variable in group.variables %}
+                                <div class="mb-3">
+                                    <label for="{{ variable.field.id_for_label }}" class="form-label">
+                                        {{ variable.label }}
+                                    </label>
+                                    {{ variable.field }}
+                                    {% if variable.help_text %}
+                                    <small class="form-text text-muted">{{ variable.help_text }}</small>
+                                    {% endif %}
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <!-- Mensaje (solo plantilla de texto libre) -->
+                        <div class="mb-4" id="field-message">
                             <label for="message" class="form-label fw-bold">Mensaje</label>
                             {{ form.message }}
                             {% if form.message.help_text %}
@@ -107,15 +159,14 @@
                         <div class="mb-4" id="preview-section" style="display: none;">
                             <label class="form-label fw-bold">Vista previa</label>
                             <div class="border rounded p-3" style="background: #f8f9fa;">
-                                <div id="preview-content"
-                                     style="background: white; padding: 20px; border-radius: 8px;">
-                                </div>
+                                <iframe sandbox="" id="preview-frame" title="Vista previa del correo"
+                                        style="width: 100%; height: 700px; border: 0; border-radius: 8px; background: white;"></iframe>
                             </div>
                         </div>
 
                         <div class="d-flex gap-2">
                             <button type="button" class="btn btn-outline-secondary"
-                                    onclick="showPreview()">
+                                    id="preview-button" onclick="showPreview()">
                                 <i class="fa fa-eye me-1"></i>Vista previa
                             </button>
                             <button type="submit" class="btn btn-primary"
@@ -138,6 +189,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'all_active': null,
         'organization': document.getElementById('field-organization'),
         'custom_list': document.getElementById('field-custom'),
+        'saved_list': document.getElementById('field-saved-list'),
     };
 
     function toggleFields() {
@@ -152,36 +204,86 @@ document.addEventListener('DOMContentLoaded', function() {
 
     typeSelect.addEventListener('change', toggleFields);
     toggleFields();
-});
 
-function showPreview() {
-    const subject = document.getElementById('subject')?.value || '';
-    const message = document.getElementById('message')?.value || '';
-    const section = document.getElementById('preview-section');
-    const content = document.getElementById('preview-content');
+    // --- Plantilla ---------------------------------------------------------
+    const templateSelect = document.getElementById('template-select');
+    const subjectField = document.getElementById('subject');
+    const messageBlock = document.getElementById('field-message');
+    const description = document.getElementById('template-description');
+    const variablesBlock = document.getElementById('template-variables');
+    const variableGroups = document.querySelectorAll('.template-variable-group');
+    const templateMeta = {{ template_meta|default:"{}"|safe }};
 
-    if (!subject && !message) {
-        alert('Escribe un asunto y mensaje para ver la vista previa.');
-        return;
+    function syncTemplate() {
+        const value = templateSelect.value;
+        const meta = templateMeta[value];
+
+        // El asunto se prellena con el sugerido por la plantilla, solo si
+        // el staff no escribio uno.
+        if (meta && meta.subject && !subjectField.dataset.touched) {
+            subjectField.value = meta.subject;
+        }
+
+        if (description) {
+            description.textContent = meta && meta.description ? meta.description : '';
+        }
+
+        // Muestra solo los campos de la plantilla elegida.
+        let hasVariables = false;
+        variableGroups.forEach(group => {
+            const show = group.dataset.slug === value;
+            group.style.display = show ? 'block' : 'none';
+            if (show) { hasVariables = true; }
+        });
+        variablesBlock.style.display = hasVariables ? 'block' : 'none';
+
+        // El cuerpo del correo solo se escribe a mano sin plantilla o con
+        // la plantilla de texto libre.
+        const isLibre = value === 'libre';
+        messageBlock.style.display = (!value || isLibre) ? 'block' : 'none';
     }
 
-    content.innerHTML = `
-        <div style="background-color: #2241a8; padding: 20px; text-align: center; border-radius: 8px 8px 0 0;">
-            <h1 style="color: white; margin: 0; font-size: 18px; font-weight: 700;">ANDES CHILE ONG</h1>
-        </div>
-        <div style="padding: 24px;">
-            <h2 style="color: #2241a8; margin-top: 0;">${subject}</h2>
-            <div style="color: #333; line-height: 1.6; white-space: pre-wrap;">${message}</div>
-        </div>
-        <div style="background-color: #f8f9fa; padding: 12px; text-align: center; border-top: 1px solid #e9ecef; border-radius: 0 0 8px 8px;">
-            <p style="margin: 0; color: #6c757d; font-size: 12px;">
-                Andes Chile ONG | Movilidad Urbana<br>
-                <a href="https://andeschileong.cl" style="color: #2241a8;">andeschileong.cl</a>
-            </p>
-        </div>
-    `;
-    section.style.display = 'block';
-    section.scrollIntoView({ behavior: 'smooth' });
+    subjectField.addEventListener('input', function() {
+        subjectField.dataset.touched = 'true';
+    });
+
+    templateSelect.addEventListener('change', syncTemplate);
+    syncTemplate();
+});
+
+// Vista previa real: pide al servidor el HTML renderizado con la
+// plantilla y las variables actuales, y lo muestra en un iframe.
+function showPreview() {
+    const form = document.getElementById('compose-form');
+    const section = document.getElementById('preview-section');
+    const frame = document.getElementById('preview-frame');
+    const button = document.getElementById('preview-button');
+
+    button.disabled = true;
+    button.innerHTML = '<i class="fa fa-spinner fa-spin me-1"></i>Generando...';
+
+    fetch('/intranet/correos/vista-previa/', {
+        method: 'POST',
+        body: new FormData(form),
+        headers: {'X-Requested-With': 'XMLHttpRequest'},
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+        frame.srcdoc = data.html;
+        section.style.display = 'block';
+        section.scrollIntoView({behavior: 'smooth'});
+    })
+    .catch(() => {
+        alert('No se pudo generar la vista previa.');
+    })
+    .finally(() => {
+        button.disabled = false;
+        button.innerHTML = '<i class="fa fa-eye me-1"></i>Vista previa';
+    });
 }
 </script>
 {% endblock %}

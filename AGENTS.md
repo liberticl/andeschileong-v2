@@ -356,9 +356,13 @@ ENV="prod"
 | `/accounts/api/comunas/` | `ComunasByRegionAPIView` | accounts | API JSON comunas por región |
 | `/accounts/api/organizaciones/` | `OrganizationsAPIView` | accounts | API JSON organizaciones activas |
 | `/intranet/correos/` | `email_logs` | emails | Historial de envíos (staff, una fila por batch_id: agrupa solo por batch_id con Min(batch_label/sent_by/created_at)) |
-| `/intranet/correos/nuevo/` | `compose_email` | emails | Formulario de envío de correos (staff) |
+| `/intranet/correos/nuevo/` | `compose_email` | emails | Formulario de envío (staff). Destinatarios (usuarios / todos los activos / organización / lista pegada / **listado guardado**) + **selector de plantilla** con campos de variables dinámicos + vista previa real |
+| `/intranet/correos/vista-previa/` | `email_preview` | emails | Renderiza la plantilla con las variables del formulario y devuelve el HTML (JSON). Es el mismo render del envío, así que la vista previa es exacta |
 | `/intranet/correos/cuentas/` | `sender_accounts` | emails | Cuentas remitentes configuradas (staff) |
-| `/intranet/correos/<batch_id>/` | `email_log_detail` | emails | Detalle de un lote de envío (staff, con previsualización iframe sandbox srcdoc del HTML final renderizado con `first_log.template_name or 'email/generic.html'` → `preview_html`; fallback a message_body si el template falta) |
+| `/intranet/correos/receptores/` | `recipient_lists` | emails | Listados de receptores guardados (staff) |
+| `/intranet/correos/receptores/nuevo/` | `recipient_list_edit` | emails | Alta de listado de receptores (staff) |
+| `/intranet/correos/receptores/<pk>/` | `recipient_list_edit` | emails | Edición de listado de receptores (staff) |
+| `/intranet/correos/<batch_id>/` | `email_log_detail` | emails | Detalle de un lote de envío (staff, con previsualización iframe sandbox srcdoc del HTML final renderizado: usa `EmailTemplate` por slug si existe, si no `render_to_string(template_name)`; fallback a message_body si el template falla) |
 | `/intranet/correos/<batch_id>/reintentar/` | `email_retry_failed` | emails | Reintentar envíos fallidos (staff) |
 | `/intranet/solicitudes/` | `RegistrationRequestListView` | hugo_edit | Listado solicitudes (staff) |
 | `/intranet/solicitudes/<pk>/` | `RegistrationRequestDetailView` | hugo_edit | Detalle solicitud (staff) |
@@ -506,9 +510,11 @@ docker-compose exec web bash -c "<comando>"  # Ejecutar bash en el contenedor
 | `accounts/forms.py` | AccountCreationForm, AccountChangeForm, RegistrationRequestForm, RegistrationRequestRejectForm |
 | `accounts/views.py` | CustomLoginView, StaffMixin, RegistrationRequest views, ActivateAccountView, ZonesAPIView, RegionsAPIView, ComunasByRegionAPIView, OrganizationsAPIView |
 | `accounts/urls.py` | URLs de registro, activación, solicitudes (staff), API zonas |
-| `accounts/utils.py` | Función `send_email()` para envío de emails HTML con templates |
-| `templates/email/base_email.html` | Template base para emails HTML (branding Andes Chile ONG) |
+| `accounts/utils.py` | Función `send_email()` para envío de emails HTML con templates (usa `emails.text_utils.html_to_text()` para la versión texto plano) |
+| `templates/email/base_email.html` | Template base para emails HTML (branding Andes Chile ONG). Expone un bloque `{% block head %}` vacío para que cada template cargue sus fuentes y reglas responsive sin afectar a los demás |
+| `templates/email/saved_body.html` | Layout compartido de las plantillas guardadas en la base: inyecta `{{ body|safe }}` en `base_email.html` y aporta el kit responsive (`.em-wrap`, `.em-pad`, `.em-title`, `.em-h2`, `.em-btn`) |
 | `templates/email/generic.html` | Template genérico para emails (extiende base_email, renderiza message_body con \|safe) |
+| `templates/email/refugio_ciclista.html` | **OJO: obsoleto, ya no se usa.** La plantilla del Refugio Ciclista vive ahora en la base como `EmailTemplate` (slug `refugio_ciclista`), sembrada desde `emails/builtins/refugio_ciclista.html`. El archivo quedó como referencia del diseño original (con línea de tiempo y horarios, que se eliminaron). Ver `emails/builtins/refugio_ciclista.html` y `oc_files/README_refugio_ciclista_email.md` |
 | `templates/email/welcome.html` | Email de bienvenida con link de activación |
 | `templates/email/registration_rejected.html` | Email de rechazo de solicitud |
 | `templates/email/new_registration_request.html` | Email de notificación al admin |
@@ -546,6 +552,15 @@ docker-compose exec web bash -c "<comando>"  # Ejecutar bash en el contenedor
 | `licitaciones/management/commands/rellenar_adjudicacion.py` | Backfill adjudicación desde raw_data (offline) |
 | `licitaciones/migrations/0002_adjudicacion.py` | Campos adjudicación + reclamos BETA |
 | `licitaciones/templates/licitaciones/` | Templates del dashboard |
+| `emails/models.py` | SenderAccount (cuentas remitentes con límite diario), EmailLog (log por destinatario: batch_id, subject, message_body HTML, template_name, template_context, estado), **EmailTemplate** (plantilla reutilizable: name, slug, description, subject_default, body HTML con sintaxis Django, variables JSONField, source_path, is_active) y **RecipientList** (listado de receptores: name, description, recipients JSONField) |
+| `emails/tasks.py` | Tareas Celery: `send_batch_task` (envío por lotes con rotación de cuentas y reintentos), `retry_failed_batch`, `cleanup_stale_pending`. El render usa `EmailTemplate` por slug + `template_context`; si no hay plantilla en la base, cae a `render_to_string(template_name)` |
+| `emails/rendering.py` | Punto único de render: `render_body()` (motor propio con autoescape), `render_email_html()` (cuerpo + layout `email/saved_body.html`), `get_template()` (resuelve por slug o ruta de archivo) |
+| `emails/recipients.py` | `parse_recipient_lines()` (texto pegado → lista de {email, name}; acepta coma o tab, elimina duplicados) y `recipients_to_text()` (inverso) |
+| `emails/text_utils.py` | `html_to_text()`: convierte HTML a texto plano descartando `<style>`/`<script>` y decodificando entidades HTML. Sustituye a `strip_tags()`, que no elimina el CSS |
+| `emails/forms.py` | `ComposeEmailForm` (destinatarios, **selector de plantilla con campos de variables dinámicos**, asunto, mensaje, etiqueta de lote) y `RecipientListForm` (alta/edición de listados) |
+| `emails/views.py` | Vistas de intranet: compose (guarda template + template_context), **email_preview** (render real para la vista previa), **recipient_lists / recipient_list_edit** (CRUD de listados), listado de lotes, detalle con previsualización iframe, reintento de fallidos, cuentas remitentes |
+| `emails/builtins/` | Cuerpos semilla de las plantillas (`libre.html`, `refugio_ciclista.html`). Se cargan a la base con `load_builtin_templates`; después el cuerpo se edita desde el admin o la intranet |
+| `emails/management/commands/load_builtin_templates.py` | Siembra las plantillas de `emails/builtins/` en la base (get_or_create; `--overwrite` fuerza desde el archivo y pisa ediciones) |
 | `hugo_site/config.toml` | Configuración de Hugo |
 | `hugo_site/layouts/` | Layouts y partials customizados |
 | `hugo_site/content/` | Contenido Markdown del sitio |
@@ -581,7 +596,85 @@ El botón estándar del sitio se define en `ciudadespendientes/static/ciudadespe
 
 ---
 
-## 14. Constantes de Configuración
+## 14. Plantillas de correo y listados de receptores
+
+Las plantillas de correo para envíos masivos viven en la base (`EmailTemplate`), no como
+archivos. Se editan desde el admin de Django o desde la intranet, de modo que agregar un
+evento nuevo no requiere código.
+
+### Anatomía de una plantilla
+
+| Campo | Para qué sirve |
+|---|---|
+| `name` | Nombre visible en el selector del formulario de envío |
+| `slug` | Identificador único; es lo que guarda `EmailLog.template_name` |
+| `description` | Se muestra bajo el selector para orientar al staff |
+| `subject_default` | Asunto prellenado en el formulario (editable) |
+| `body` | HTML con sintaxis de plantilla Django (`{{ variable }}`, `{% if %}`) |
+| `variables` | JSONField: declaración de los campos que pide el formulario |
+| `source_path` | Archivo del que se sembró (informativo) |
+| `is_active` | Si aparece en el selector |
+
+Cada variable se declara así:
+
+```json
+{
+  "name": "year",
+  "label": "Año",
+  "type": "number",
+  "required": true,
+  "default": 2026,
+  "help_text": "Texto de ayuda bajo el campo"
+}
+```
+
+Tipos admitidos: `text`, `textarea`, `number`, `url`, `lines` (un valor por línea; se
+convierte en lista al renderizar).
+
+### Flujo de una plantilla
+
+1. El staff elige la plantilla en `/intranet/correos/nuevo/`. El formulario crea los
+   campos de variables en el momento (`ComposeEmailForm.__init__`), con el slug como
+   prefijo interno (`{slug}__{variable}`) para que dos plantillas puedan usar el mismo
+   nombre de variable sin chocar.
+2. La vista guarda `template_name` (slug) y `template_context` (JSON con los valores) en
+   cada `EmailLog` del lote. Con eso el envío queda auditable: se sabe con qué variables
+   se mandó.
+3. `emails/tasks.py` renderiza con `render_email_html(template, context)`, que combina el
+   contexto guardado con `subject` y `message`.
+4. La vista previa (`/intranet/correos/vista-previa/`) usa exactamente el mismo render, así
+   que lo que se ve antes de enviar es lo que se envía.
+
+### Semilla desde archivos
+
+Los archivos de `emails/builtins/` son la semilla inicial de las plantillas built-in:
+
+```bash
+python manage.py load_builtin_templates              # crea si no existe
+python manage.py load_builtin_templates --overwrite  # fuerza desde el archivo
+```
+
+Sin `--overwrite`, las ediciones hechas desde el admin o la intranet se conservan: **la
+base es la fuente autoritativa** y el archivo es solo el punto de partida. Con
+`--overwrite` se pisa el cuerpo con el del archivo.
+
+### Listados de receptores
+
+`RecipientList` guarda listas reutilizables (`recipients`: lista de `{email, name}`). Se
+gestionan en `/intranet/correos/receptores/` y se eligen como destinatario en el compose
+(opción "Listado de receptores guardado"). El texto pegado acepta `correo@x.cl`,
+`correo@x.cl, Nombre` o `correo@x.cl<TAB>Nombre`; los duplicados se eliminan por correo.
+
+### Plantillas de archivo (transaccionales)
+
+`email/generic.html`, `email/welcome.html`, `email/password_reset.html` y el resto siguen
+siendo archivos y se usan con `accounts/utils.send_email()`. El app de correos solo usa
+`EmailTemplate` cuando el `template_name` de un log coincide con un slug existente; si no,
+cae a `render_to_string(template_name)`.
+
+---
+
+## 15. Constantes de Configuración
 
 ### Capas de colores (DeckGL)
 

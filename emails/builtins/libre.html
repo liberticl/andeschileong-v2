@@ -1,0 +1,11 @@
+{% comment %}
+Cuerpo semilla de la plantilla "Texto libre".
+
+Equivale a email/generic.html, pero como cuerpo de EmailTemplate.
+Usa {{ subject }} y {{ message }}.
+{% endcomment %}
+
+<h2 style="color: #2241a8; margin-top: 0;">{{ subject }}</h2>
+<div style="color: #333; line-height: 1.6;">
+    {{ message|safe }}
+</div>

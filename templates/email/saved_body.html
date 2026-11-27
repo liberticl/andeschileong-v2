@@ -1,0 +1,38 @@
+{% extends 'email/base_email.html' %}
+
+{% comment %}
+Layout compartido para las plantillas de correo guardadas en la base.
+
+El cuerpo (variable 'body') llega ya renderizado desde
+emails/rendering.py. Este archivo aporta el marco visual: tipografía,
+reglas responsive y la tarjeta que envuelve todo.
+
+Clases disponibles para el cuerpo (kit responsive):
+    .em-wrap   contenedor de 600px
+    .em-pad    padding lateral de la tarjeta
+    .em-title  título principal
+    .em-h2     título de sección
+    .em-btn    botón (el <a> dentro debe ser inline-block)
+{% endcomment %}
+
+{% block head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+    /* Reglas responsive. Gmail no soporta media queries embebidas, pero
+       sí muchos clientes web. Los estilos inline mandan igual. */
+    @media only screen and (max-width: 620px) {
+        .em-wrap { width: 100% !important; }
+        .em-pad { padding-left: 24px !important; padding-right: 24px !important; }
+        .em-title { font-size: 27px !important; line-height: 32px !important; }
+        .em-h2 { font-size: 18px !important; }
+        .em-btn { display: block !important; text-align: center !important; }
+        .em-btn a { display: block !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{{ body|safe }}
+{% endblock %}

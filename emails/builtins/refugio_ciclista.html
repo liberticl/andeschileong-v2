@@ -1,0 +1,224 @@
+{% comment %}
+Cuerpo semilla de la plantilla "Refugio Ciclista".
+
+Se siembra en la base como EmailTemplate (slug: refugio_ciclista) y se
+renderiza dentro de email/saved_body.html, que aporta el marco visual y
+las reglas responsive (clases .em-*).
+
+Los archivos de esta carpeta son la semilla inicial: a partir de la
+siembra, el cuerpo se edita desde el admin o la intranet.
+{% endcomment %}
+
+<div style="display: none; font-size: 1px; line-height: 1px; max-height: 0; max-width: 0; opacity: 0; overflow: hidden; color: #ffffff;">
+    Un lugar seguro donde dormir y dejar la bicicleta en Valparaíso, la noche del 7 al 8 de diciembre. Inscripción previa obligatoria.
+</div>
+
+<h1 class="em-title" style="margin: 0 0 16px; font-family: 'Urbanist', Arial, sans-serif; font-size: 33px; line-height: 39px; font-weight: 700; color: #2241a8;">
+    Tenemos Refugio Ciclista {{ year }}
+</h1>
+
+<p style="margin: 0 0 24px; font-family: 'Urbanist', Arial, sans-serif; font-size: 17px; line-height: 28px; font-weight: 400; color: #333;">
+    Un lugar seguro donde dejar la bicicleta y dormir, en Valparaíso,
+    la noche del 7 al 8 de diciembre, cuando se cierra la Ruta 68.
+</p>
+
+<!-- Datos clave -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="border-top: 2px solid #2241a8; border-bottom: 1px solid #e2e2e2; margin: 0 0 34px;">
+    <tr>
+        <td width="104" valign="top" style="padding: 12px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 13px; line-height: 20px; font-weight: 600; color: #6b6b6b;">
+            Dirección
+        </td>
+        <td valign="top" style="padding: 12px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 20px; color: #333;">
+            {% if direccion %}
+                {% if mapa_url %}
+                    <a href="{{ mapa_url }}" target="_blank" style="color: #2241a8; text-decoration: underline;">{{ direccion }}</a>
+                {% else %}
+                    {{ direccion }}
+                {% endif %}
+            {% else %}
+                Instituto Superior de Comercio Francisco Araya Bennett, Avenida Argentina 747, Valparaíso
+            {% endif %}
+        </td>
+    </tr>
+    <tr>
+        <td valign="top" style="padding: 12px 0; border-top: 1px solid #ededed; font-family: 'Urbanist', Arial, sans-serif; font-size: 13px; line-height: 20px; font-weight: 600; color: #6b6b6b;">
+            Duchas
+        </td>
+        <td valign="top" style="padding: 12px 0; border-top: 1px solid #ededed; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 20px; color: #333;">
+            Desde las 8 AM.
+        </td>
+    </tr>
+    <tr>
+        <td valign="top" style="padding: 12px 0; border-top: 1px solid #ededed; font-family: 'Urbanist', Arial, sans-serif; font-size: 13px; line-height: 20px; font-weight: 600; color: #6b6b6b;">
+            Inscripción
+        </td>
+        <td valign="top" style="padding: 12px 0; border-top: 1px solid #ededed; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 20px; color: #333;">
+            Obligatoria. Hay cupos limitados.
+        </td>
+    </tr>
+</table>
+
+<!-- Recursos para el resto del día -->
+<h2 class="em-h2" style="margin: 0 0 6px; font-family: 'Urbanist', Arial, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600; color: #333;">
+    Y después del refugio
+</h2>
+<p style="margin: 0 0 18px; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 24px; color: #6b6b6b;">
+    Dos guías para organizar lo que viene después de la madrugada.
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="background-color: #f7f8fc; border-left: 3px solid #2241a8; margin: 0 0 16px;">
+    <tr>
+        <td style="padding: 20px 22px;">
+            <p style="margin: 0 0 6px; font-family: 'Urbanist', Arial, sans-serif; font-size: 17px; line-height: 23px; font-weight: 600; color: #333;">
+                Conocer lugares cercanos
+            </p>
+            <p style="margin: 0 0 12px; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 24px; color: #555;">
+                {% if guia_desc %}
+                    {{ guia_desc }}
+                {% else %}
+                    Rutas en bicicleta por el borde costero, ascensores y murales para recorrer la ciudad a pie. La guía cuenta qué hay cerca del refugio y a qué hora.
+                {% endif %}
+            </p>
+            <a href="{{ guia_url }}" target="_blank"
+               style="font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; font-weight: 600; color: #2241a8; text-decoration: underline;">
+                Ver la guía de la ciudad
+            </a>
+        </td>
+    </tr>
+</table>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="background-color: #f7f8fc; border-left: 3px solid #2241a8; margin: 0 0 36px;">
+    <tr>
+        <td style="padding: 20px 22px;">
+            <p style="margin: 0 0 6px; font-family: 'Urbanist', Arial, sans-serif; font-size: 17px; line-height: 23px; font-weight: 600; color: #333;">
+                Volver a Santiago
+            </p>
+            <p style="margin: 0 0 12px; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 24px; color: #555;">
+                {% if retorno_desc %}
+                    {{ retorno_desc }}
+                {% else %}
+                    Traslados en bus con la bicicleta en un vehículo aparte, además de hostales y alojamiento para ciclistas en Valparaíso y Viña del Mar.
+                {% endif %}
+            </p>
+            <a href="{{ retorno_url }}" target="_blank"
+               style="font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; font-weight: 600; color: #2241a8; text-decoration: underline;">
+                Ver traslados y alojamiento
+            </a>
+        </td>
+    </tr>
+</table>
+
+<!-- Servicios -->
+<h2 class="em-h2" style="margin: 0 0 14px; font-family: 'Urbanist', Arial, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600; color: #333;">
+    Qué encontrarás
+</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 32px;">
+    {% if servicios %}
+        {% for servicio in servicios %}
+        <tr>
+            <td width="18" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #2241a8;">&#9679;</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">{{ servicio }}</td>
+        </tr>
+        {% endfor %}
+    {% else %}
+        <tr>
+            <td width="18" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #2241a8;">&#9679;</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">Registro de ingreso para la seguridad de todas y todos.</td>
+        </tr>
+        <tr>
+            <td width="18" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #2241a8;">&#9679;</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">Guardería de bicicletas.</td>
+        </tr>
+        <tr>
+            <td width="18" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #2241a8;">&#9679;</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">Baños y zona de descanso.</td>
+        </tr>
+        <tr>
+            <td width="18" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #2241a8;">&#9679;</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">Zona de carga para dispositivos electrónicos.</td>
+        </tr>
+        <tr>
+            <td width="18" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #2241a8;">&#9679;</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">Venta de alimentos (a cargo de terceros).</td>
+        </tr>
+        <tr>
+            <td width="18" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #2241a8;">&#9679;</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">Duchas (desde las 8 AM).</td>
+        </tr>
+    {% endif %}
+</table>
+
+<!-- Reglamento -->
+<h2 class="em-h2" style="margin: 0 0 14px; font-family: 'Urbanist', Arial, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600; color: #333;">
+    Reglamento
+</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 32px;">
+    {% if reglamento %}
+        {% for regla in reglamento %}
+        <tr>
+            <td width="20" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; font-weight: 600; color: #2241a8;">{{ forloop.counter }}.</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">{{ regla }}</td>
+        </tr>
+        {% endfor %}
+    {% else %}
+        <tr>
+            <td width="20" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; font-weight: 600; color: #2241a8;">1.</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">Mantener un ambiente de respeto.</td>
+        </tr>
+        <tr>
+            <td width="20" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; font-weight: 600; color: #2241a8;">2.</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">Se prohíbe la ingesta de drogas y alcohol.</td>
+        </tr>
+        <tr>
+            <td width="20" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; font-weight: 600; color: #2241a8;">3.</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">Usar espacios solo para su fin designado.</td>
+        </tr>
+        <tr>
+            <td width="20" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; font-weight: 600; color: #2241a8;">4.</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">No merodear en la zona de guardería.</td>
+        </tr>
+        <tr>
+            <td width="20" valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; font-weight: 600; color: #2241a8;">5.</td>
+            <td valign="top" style="padding: 0 0 10px 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 23px; color: #333;">Cuida tu entorno.</td>
+        </tr>
+    {% endif %}
+</table>
+
+{% if nota %}
+<p style="margin: 0 0 28px; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 24px; color: #555;">{{ nota }}</p>
+{% endif %}
+
+<!-- Llamada a la acción -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="border-top: 1px solid #e2e2e2;">
+    <tr>
+        <td style="padding: 28px 0 26px 0;">
+            <p style="margin: 0 0 6px; font-family: 'Urbanist', Arial, sans-serif; font-size: 18px; line-height: 26px; font-weight: 600; color: #333;">
+                Reserva tu lugar
+            </p>
+            <p style="margin: 0 0 18px; font-family: 'Urbanist', Arial, sans-serif; font-size: 15px; line-height: 24px; color: #555;">
+                La inscripción es obligatoria y los cupos son limitados.
+            </p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="em-btn">
+                <tr>
+                    <td bgcolor="#2241a8" style="border-radius: 6px;">
+                        <a href="{{ registro_url }}" target="_blank"
+                           style="display: inline-block; padding: 15px 30px; font-family: 'Urbanist', Arial, sans-serif; font-size: 16px; font-weight: 600; line-height: 20px; color: #ffffff; text-decoration: none;">
+                            Completa la inscripción previa
+                        </a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+
+<p style="margin: 0; font-family: 'Urbanist', Arial, sans-serif; font-size: 14px; line-height: 22px; color: #6b6b6b;">
+    Para más información, puedes visitar nuestro sitio web
+    {% if sitio_url %}
+        <a href="{{ sitio_url }}" target="_blank" style="color: #2241a8; text-decoration: underline;">{{ sitio_url }}</a>
+    {% endif %}
+</p>

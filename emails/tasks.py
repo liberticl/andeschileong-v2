@@ -5,7 +5,10 @@ from django.utils import timezone
 from django.db.models import Count, Q
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
-from django.utils.html import strip_tags
+
+from .models import EmailTemplate
+from .rendering import render_email_html
+from .text_utils import html_to_text
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +33,21 @@ def get_available_sender():
 def send_single_email(email_log, sender_account):
     """Send one email and update the EmailLog record."""
     try:
-        html_content = render_to_string(
-            email_log.template_name,
-            {'subject': email_log.subject, 'message': email_log.message_body}
-        )
-        text_content = strip_tags(html_content)
+        context = {
+            'subject': email_log.subject,
+            'message': email_log.message_body,
+        }
+        context.update(email_log.template_context or {})
+
+        template = EmailTemplate.objects.filter(
+            slug=email_log.template_name).first()
+        if template is not None:
+            html_content = render_email_html(template, context)
+        else:
+            html_content = render_to_string(
+                email_log.template_name or 'email/generic.html', context)
+
+        text_content = html_to_text(html_content)
 
         msg = EmailMultiAlternatives(
             subject=email_log.subject,

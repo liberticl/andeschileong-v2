@@ -1,7 +1,8 @@
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
-from django.utils.html import strip_tags
 from django.conf import settings
+
+from emails.text_utils import html_to_text
 
 
 def send_email(subject, template_name, context, recipients, attachments=None):
@@ -19,7 +20,7 @@ def send_email(subject, template_name, context, recipients, attachments=None):
         recipients = [recipients]
 
     html_content = render_to_string(template_name, context)
-    text_content = strip_tags(html_content)
+    text_content = html_to_text(html_content)
 
     msg = EmailMultiAlternatives(
         subject=subject,

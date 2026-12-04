@@ -1,5 +1,5 @@
 from django.shortcuts import render
-from django.http import HttpResponse, FileResponse
+from django.http import HttpResponse, FileResponse, HttpResponseNotFound
 from django.conf import settings
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -28,11 +28,17 @@ def contador_externo(request):
 
 def contador_model(request):
     size = request.GET.get('size', '640')
-    if size == '320':
+    name = request.GET.get('model', '')
+    if name == 'yolo26s':
+        # Variante small: la precisa (detecta cicistas, gente lejana).
+        model_file = 'yolo26s.onnx'
+    elif size == '320':
         model_file = 'yolo26n-320.onnx'
     else:
         model_file = 'yolo26n.onnx'
     model_path = os.path.join(settings.BASE_DIR, 'apps', 'mediciones', 'static', 'mediciones', 'models', model_file)
+    if not os.path.exists(model_path):
+        return HttpResponseNotFound(f"modelo no disponible: {model_file}")
     return FileResponse(open(model_path, 'rb'), content_type='application/octet-stream')
 
 

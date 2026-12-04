@@ -100,6 +100,10 @@
     border-bottom: 1px solid var(--mc-hairline);
     margin-bottom: 28px;
     overflow-x: auto;
+    /* El enlace activo se adelanta 1px para que su borde de 2px tape el
+       borde del nav. Ese desborde, con overflow-x: auto, Sacaba una barra
+       de scroll vertical de 1px. */
+    overflow-y: hidden;
 }
 
 .mc-nav__link {
@@ -353,6 +357,14 @@
     background: var(--mc-ok-wash);
     border-color: #bfe0cd;
     color: #14563a;
+}
+
+/* `messages.warning` produce la etiqueta "warning": sin esta variante el
+   aviso salía sin fondo ni borde. */
+.mc-alert--warning {
+    background: var(--mc-warn-wash);
+    border-color: #f0dca8;
+    color: #6d4d00;
 }
 
 .mc-alert__title {

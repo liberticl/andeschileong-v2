@@ -41,6 +41,7 @@ Dominio estático (Hugo): `https://andeschileong.cl`
 | `hugo_edit` | CMS para el sitio Hugo: CRUD de Actividades/Noticias/Estudios → genera .md → rebuild Hugo via Celery. Gestión de borradores, soft delete, papelera | `hugo_edit/` |
 | `licitaciones` | Dashboard de licitaciones de infraestructura ciclista desde Mercado Público | `licitaciones/` |
 | `emails` | Sistema de envío de correos masivos: Celery batch processing, logging, rotación de cuentas Gmail. Envío a usuarios, grupos, o listas externas | `emails/` |
+| `apps.refugio` | Refugio Ciclista: asistentes, bicicletas y registro de ingreso/salida por edición. Importación desde Google Sheets + tarjeta pública en tiempo real | `apps/refugio/` |
 
 ---
 
@@ -246,6 +247,11 @@ Los listados incluyen:
 | `SyncLog` | licitaciones | Logs de sincronización con API de Mercado Público |
 | `SenderAccount` | emails | Cuentas Gmail para envío (email, display_name, daily_limit, is_active) |
 | `EmailLog` | emails | Logs de correos enviados: destinatario, asunto, message_body (HTML con |safe), batch_id, estado (pending/sent/failed), error, sent_by, sent_at |
+| `Refugio` | apps.refugio | Una edición del evento (2026, 2025...). Configura el folio (prefijo/ancho/correlativo), los cupos (`cupos=0` se publica como infinito) y la publicación en tiempo real (`publicar_en_vivo`, `modo_actualizacion`) |
+| `Asistente` | apps.refugio | La persona inscrita. **Clave única global: el RUT** (`rut`, unique, formato `NNNNNNNN-D`). El correo es único pero puede cambiar entre ediciones. `telefono` acepta vacío (E.164 con validador); `telefono_dudoso` marca los que no se pudieron normalizar |
+| `Account.is_shelter` | accounts | Acceso de refugio: la persona entra a la intranet **solo** para trabajar en el Refugio Ciclista. El resto de la intranet exige `is_staff`, así que queda fuera |
+| `Bicicleta` | apps.refugio | La bicicleta de un asistente (1 → N): marca, modelo, color. Si la bici se vende o se presta, el nuevo dueño registra una bicicleta **nueva**; no se reasigna el dueño |
+| `Registro` | apps.refugio | **Una estancia por ingreso.** Si una persona entra, sale y vuelve a entrar, es **otro registro** y el anterior se conserva. asistente + bicicleta + folio (`codigo`, ej: "T001", **NULL hasta que la persona ingresa**) + `numero_folio` (el número suelto, para ordenar y para que el correlativo no se repita entre ediciones) + `hora_ingreso`/`hora_salida`. **`hora_ingreso` en NULL = nunca cruzó la puerta** (los importados del formulario nacen así; su fecha de inscripción va en `fecha_inscripcion`) |
 
 ### MongoDB (trazas espaciales)
 
@@ -401,6 +407,18 @@ ENV="prod"
 | `/recursos/licitaciones/lista/` | `licitaciones_list` | licitaciones | Listado de licitaciones |
 | `/recursos/licitaciones/<codigo>/` | `licitacion_detalle` | licitaciones | Detalle + adjudicación (monto/proveedor/acta/diferencia abreviada) + timeline horizontal 5 hitos dd/mm/yyyy, azul=solo fechas pasadas + badge cierre; botón MP responsive |
 | `/recursos/licitaciones/api/stats/` | `api_stats` | licitaciones | API JSON para charts |
+| `/intranet/refugio/` | `DashboardView` | apps.refugio | Portada del módulo: cifras del refugio + lo que requiere atención |
+| `/intranet/refugio/registro/` | `RegistroCreateView` | apps.refugio | **Pantalla de campo**: busca por RUT o correo, elige o crea la bicicleta, asigna folio y registra el ingreso |
+| `/intranet/refugio/registros/` | `RegistroListView` | apps.refugio | Listado de estancias (filtros: dentro/retirados/solo inscritos). Se busca por folio |
+| `/intranet/refugio/registros/<pk>/` | `RegistroDetailView` | apps.refugio | **Ficha de una estancia.** Se verifica la persona y su bicicleta, y desde aquí se registra la salida |
+| `/intranet/refugio/asistentes/` | `AsistenteListView` | apps.refugio | Listado con búsqueda por RUT, correo o nombre |
+| `/intranet/refugio/asistentes/nuevo/` | `AsistenteCreateView` | apps.refugio | Alta manual de una ficha |
+| `/intranet/refugio/asistentes/<pk>/` | `AsistenteDetailView` | apps.refugio | Ficha: datos, bicicletas e historial por edición |
+| `/intranet/refugio/refugios/` | `RefugioListView` | apps.refugio | Ediciones del refugio (folio, cupos, publicación) |
+| `/intranet/refugio/importar/` | `ImportarView` | apps.refugio | Importar inscripciones desde la intranet (mismo servicio que el comando) |
+| `/intranet/refugio/actualizar/` | `ActualizarInscripcionesView` | apps.refugio | Revisa el formulario de inscripción y trae lo nuevo. JSON. Lo usan el botón "Actualizar" y la revisión cada minuto |
+| `/recursos/refugio/` | `estado_publico_html` | apps.refugio | **Público**: estado del refugio en cifras agregadas. Sin login |
+| `/recursos/refugio/estado/` | `estado_publico` | apps.refugio | **Público**: JSON del estado. Solo agregados, ningún dato personal. `Cache-Control: no-store` |
 
 ---
 
@@ -538,6 +556,17 @@ docker-compose exec web bash -c "<comando>"  # Ejecutar bash en el contenedor
 | `apps/mediciones/migrations/0008_trafficcount_side_a_name_trafficcount_side_b_name.py` | Nombres de referencia `side_a_name`/`side_b_name` |
 | `recursos/mediciones/templates/mediciones/contador.html` | Aplicación de detección YOLO26n + ONNX (fingerprint, reverse geocoding, sync). Línea A/B: `signedDistance` footPoint ±12px, `A->B` −1→+1; overlay con etiquetas de lado A/B + nombres de referencia configurables (⚙️, van en eventos/CSV/`side_names`); sync envía `line` + `direction_counts` + `side_names` (pending dir en `traffic_pending_dir`, se descarta si la línea cambió) |
 | `apps/mediciones/templates/mediciones/contador_externo.html` | Contador externo: tabs URL/archivo local (archivo local via `URL.createObjectURL`, HLS `.m3u8` con hls.js CDN + fallback nativo Safari y `destroy()` en `stopCurrentSource()`, `<video crossorigin="anonymous">` + logs CORS, hint MP4/WEBM/HLS/MJPEG sin `watch?v=` — usar `yt-dlp -g`). Misma lógica A/B + etiquetas de lado + sync direccional que `contador.html` |
+| `apps/refugio/models.py` | Refugio (edición + folio + publicación), Asistente (clave: RUT), Bicicleta (1→N), Registro (ingreso/salida). `Refugio.generar_folios(n)` asigna n folios en una transacción; el correlativo es **global**, no por edición |
+| `apps/refugio/templates/refugio/includes/campo.html` | Un campo con su error al lado. El error nombra el campo y el campo queda marcado (`.mc-field--error`) |
+| `apps/refugio/validators.py` | `telefono_validator` (E.164) + `normalizar_telefono()` + `es_telefono_valido()` + `motivo_telefono_invalido()` + `es_telefono_dudoso()`. El móvil chileno sin el prefijo 9 (9 dígitos) se normaliza a `+56`. **Acepta números de cualquier país**: lo que se exige es la forma E.164, no que sean chilenos |
+| `apps/refugio/refresh.py` | `revisar_inscripciones()`: baja el CSV, compara las filas con las importadas y solo importa si hay algo nuevo. **Solo se usa con el refugio en vivo** (`Refugio.en_vivo`, o sea `modo_actualizacion == 'minuto'`) |
+| `apps/refugio/search.py` | `filtro_rut()` y `buscar_asistente()`. La búsqueda tolera cualquier forma del RUT: "17095128-K", "17095128", "17.095.128-k", "186043758" (verificador al final) e incluso un verificador equivocado (busca por el cuerpo) |
+| `apps/refugio/import_service.py` | Lógica de importación compartida por el comando y el admin. Normaliza RUT/teléfono/marca/modelo; **el correo se actualiza con la edición más reciente, no con el último archivo**; los importados nacen con `hora_ingreso = None` y **sin folio** |
+| `apps/refugio/choices.py` | `COLUMNAS` tiene los encabezados **tal como están en la hoja de Google**, no como los muestra la app. Si se renombran, la importación deja de encontrar la columna |
+| `apps/refugio/management/commands/importar_inscripciones.py` | `manage.py importar_inscripciones <url\|archivo.csv> [--refugio ID] [--anio N] [--dry-run]`. Acepta el link de Google Sheets (endpoint `gviz`) o un CSV local. Idempotente por RUT |
+| `apps/refugio/static/refugio/refugio.css` | CSS del módulo: `.mc-folio` (monoespaciada), `.mc-panel--state`, estados `--present/--left/--registered/--new`, `.mc-vivo` (tarjeta pública). **No toca `intranet.css`** |
+| `apps/refugio/static/refugio/refugio.js` | Refresco de 60 s de la tarjeta pública. Solo lo público: la consola funciona sin JS a propósito |
+| `apps/refugio/templates/refugio/base_refugio.html` | Base del módulo (extiende `intranet_base.html`) + navegación `.mc-nav` de 4 entradas |
 | `hugo_edit/models.py` | Activity, Noticia, Estudio (genera .md y trigger rebuild Hugo via Celery) |
 | `hugo_edit/tasks.py` | Tarea Celery `rebuild_hugo()` — ejecuta `hugo --minify` asincrónicamente |
 | `hugo_edit/templatetags/split_tags.py` | Filtro personalizado `{% split "," %}` para separar tags en badges |
@@ -638,6 +667,230 @@ ahora hay uno solo.
 | Formulario | `mc-input`, `mc-select`, `mc-textarea`, `mc-label`, `mc-help`, `mc-check` | Campos |
 | Botón | `mc-btn--primary/ghost/quiet/danger` | Acciones |
 | Estado vacío | `mc-empty`, `mc-empty__icon/title/text` | Cuando no hay nada que mostrar |
+
+### Módulo Refugio Ciclista: clases propias
+
+`intranet.css` es el sistema compartido y **no se toca**. Lo que el módulo
+`apps.refugio` necesita de más vive en
+`apps/refugio/static/refugio/refugio.css`, con los mismos tokens:
+
+| Clase | Para qué |
+|---|---|
+| `mc-folio` | El folio (`REF-2026-0042`) en monoespaciada con tracking: se dicta por radio, tiene que distinguirse de un nombre |
+| `mc-panel--state--present/left/inscrito/new` | Borde izquierdo de color en la ficha de una persona |
+| `mc-status--present/left/inscrito/new` | Los cuatro estados de una persona en el refugio (el punto de color ya existía) |
+| `mc-registro__grupo/__acciones/__folio` | La pantalla de campo: grupos, acciones y el folio que se asignará |
+| `mc-vivo` | La tarjeta pública de ocupación en `/recursos/` (define sus propios tokens, porque esa página no carga `intranet.css`) |
+
+La clave de estado es la de `choices.ESTADO`: `presente`, `retirada`,
+`inscrito`, `nuevo`. El CSS debe usar esos nombres, no otros.
+
+### El folio
+
+El folio es **letra + número**: "T001", o "T-001" si el prefijo trae el guion
+(es el prefijo tal cual, sin separador aparte). Sale de
+`Refugio.prefijo_folio` + `Refugio.ancho_folio`.
+
+**El folio se genera en el ingreso, no en la importación.** El folio
+identifica a la persona dentro del recinto, así que se entrega cuando cruza
+la puerta. Los registros importados nacen con `codigo` en NULL: un inscrito
+que todavía no llegó no tiene folio, y no gasta número.
+
+El correlativo es **global, no por edición**: si dos ediciones usaran el
+mismo prefijo, los folios se repetirían. Por eso `generar_folios` compara
+siempre con el folio más alto de la base (`Registro.numero_folio`), no solo
+con el de la edición.
+
+La edición 2026 viene con la migración `0003_reformatea_folios`, que pasó
+los folios de "REF-2026-0001" a "T001", y `0004_saca_casillero_y_folio_en_el_ingreso`,
+que los borra (quedan para el ingreso) y saca el campo `casillero`.
+
+### El buscador no busca por nombre
+
+En el ingreso/salida y en los listados se busca por **folio, RUT o correo**.
+No por nombre: el nombre se escribe de varias formas ("Johanna lissette Diaz
+Gonzalez" y "Johanna lissette Diaz gonzalez" son la misma persona) y da
+resultados que no son.
+
+El folio se busca por los dígitos, así que "T001", "T-001" y "t001" encuentran
+lo mismo. El R.U.T. con la K final también: la búsqueda no distingue
+mayúsculas de minúsculas (en la base, `icontains` no lo hace).
+
+### Una estancia por ingreso
+
+Una persona puede entrar y salir varias veces en la misma noche. Cada
+estancia es **su propio registro**, con su folio y sus horas, y el anterior
+se conserva: el historial de la ficha muestra todas las pasadas.
+
+Al ingresar, el registro que se usa es el **pendiente** (el que importó el
+formulario, sin `hora_ingreso`); si no hay ninguno, se crea uno nuevo. Un
+registro abierto bloquea el ingreso: si la persona ya está dentro, se avisa.
+
+Los contadores del refugio cuentan **personas**, no estancias
+(`presentes`, `ingresados`, `retirados`, `inscritos` usan `distinct` sobre
+el asistente). `Refugio.estancias` cuenta las pasadas.
+
+### La barra vertical del nav
+
+El enlace activo del nav se adelanta 1px (`margin-bottom: -1px`) para que su
+borde de 2px tape el borde del nav. Ese desborde, con `overflow-x: auto`,
+sacaba una barra de scroll vertical de 1px en **todos** los módulos (correos,
+hugo_edit, refugio). Por eso `.mc-nav` lleva `overflow-y: hidden`: el
+desborde se recorta en vez de desplazarse, y el scroll horizontal (que sí
+hace falta en pantallas angostas) sigue funcionando.
+
+### Los prefijos de los formularios
+
+**El formulario que se dibuja y el que se valida tienen que usar el mismo
+prefijo.** Si el GET dibuja `AsistenteForm()` (campos `first_name`) y el POST
+valida `AsistenteForm(request.POST, prefix='persona')` (campos
+`persona-first_name`), el navegador manda un campo que la vista no encuentra:
+el POST se cae siempre en validación y **no pasa nada, sin error visible**
+(el formulario vuelve a dibujarse como si nada).
+
+En la pantalla de ingreso los prefijos son: `persona` (la ficha),
+`registro` (la bicicleta) y `bici` (la bicicleta nueva). `_contexto()` los
+fija, y el POST usa los mismos.
+
+Relacionado: cuando un POST falla por validación, la pantalla tiene que
+**dejar visible el bloque con el error**. Si el bloque de edición se dibuja
+oculto (lo hace el JS al abrirlo) y el error vive adentro, el error queda
+escondido y de nuevo parece que no pasó nada. Por eso `_contexto()` lleva
+`mostrar_edicion`.
+
+### La salida se registra desde la ficha del registro
+
+La salida **no** tiene pantalla propia. El flujo es:
+
+1. En la sección **Registros**, se busca el folio.
+2. Se abre la ficha del registro (`/intranet/refugio/registros/<pk>/`): ahí se ve
+   la persona (nombre, RUT, correo, teléfono) y su bicicleta (marca, modelo,
+   color), con las horas de ingreso y salida.
+3. Recién ahí se pulsa "Registrar salida".
+
+La pantalla de ingreso (ingresar) **no** registra salidas: si la persona ya
+tiene un ingreso abierto, muestra el folio y un enlace a su ficha.
+
+Esto es por la recepción: a la hora de salir hay que confirmar que el folio es
+de la persona correcta antes de anotar que se fue.
+
+### Los avisos de mensaje
+
+Django produce las etiquetas `info`, `success`, `warning` y `error`. El sistema
+visual tiene `--info`, `--error` y `--ok`, así que:
+- `success` se mapea a `--ok` (lo hace `refugio/includes/alerta.html`).
+- `--warning` se agregó al CSS compartido: sin él, el aviso salía sin fondo.
+
+### Quién ve qué
+
+| | Staff | Acceso de refugio | Superusuario |
+|---|---|---|---|
+| Portada de la intranet | toda | solo la sección del refugio | toda |
+| Módulo del refugio | sí | sí | sí |
+| Los otros módulos (correos, hugo_edit) | sí | no | sí |
+| Sección "Refugios" (folio, cupos, publicación) e importación | no | no | sí |
+
+`ShelterMixin` (en `accounts/views.py`) deja entrar al staff y a los de refugio;
+`SuperuserMixin` deja solo al superusuario. La sección "Refugios" desaparece del
+nav y de la portada del módulo para los que no son superusuario, y sus vistas
+redirigen.
+
+### El teléfono se revisa al ingresar
+
+El teléfono es el único canal para avisarle a alguien cuando su bicicleta
+esté lista, así que se revisa **al ingresar**, sobre lo que está guardado (que
+puede venir de la importación o de una edición en el momento):
+
+- **Vacío, no cumple el estándar, o dudoso** → el ingreso **no se registra**.
+  Es bloqueante: el teléfono es el único canal para avisarle a alguien
+  cuando su bicicleta esté lista. La pantalla abre el bloque de edición con
+  el campo marcado y el motivo a la vista, para corregirlo ahí mismo.
+
+  Corregir el número y volver a confirmar el ingreso lo registra. La marca
+  de "dudoso" se recalcula desde lo que la persona escribió: si alguien está
+  en la pantalla y el número está a la vista, lo que hizo fue confirmarlo.
+
+`es_telefono_valido()` acepta **números de cualquier país**: lo que se exige
+es la forma E.164 (+, código de país, número de 8 a 15 cifras), no que sean
+chilenos. Para Chile se es más estricto: 9 cifras después del 56 (móvil) u 8
+(fijo con área 2x o 3x).
+
+El código de país no se puede leer con una expresión regular: "+569…" puede
+ser Chile (56) con el 9 del móvil o un país de tres cifras. Se resuelve
+probando Chile primero.
+
+`Asistente.telefono_problema` devuelve el motivo en palabras; es lo que
+muestra la pantalla.
+
+### El folio nunca se repite
+
+Varias personas pueden estar registrando ingresos al mismo tiempo (en la
+puerta del refugio hay más de un电脑上). La unicidad está garantizada por
+**tres cosas a la vez**:
+
+1. **Bloqueo de fila.** `Refugio.generar_folios()` bloquea **todas** las
+   ediciones del refugio con `select_for_update()`, siempre en orden por id.
+   Como el correlativo es global, dos ediciones asignando folios al mismo
+   tiempo se serializan igual. Sin este bloqueo, dos personas leerían el
+   mismo correlativo y sacarían el mismo folio.
+2. **Restricción `unique` en la base.** `Registro.codigo` es unique, y el
+   índice existe (`refugio_registro_codigo_key`). Aunque la lógica fallara,
+   la base no acepta dos registros con el mismo folio: el ingreso se cae
+   con un error en vez de duplicarlo.
+3. **Bloqueo del registro.** `Registro.registrar_ingreso()` bloquea el
+   registro **antes** que el refugio (siempre en ese orden, para no
+   deadlockear). Si dos personas registran a la misma persona a la vez, la
+   segunda ve que la estancia ya está abierta y **no gasta un folio al
+   aire**.
+
+Verificado con pruebas de concurrencia real contra la base remota
+(`oc_files/prueba_concurrencia_folio.py` y `prueba_misma_persona.py`):
+8 ingresos simultáneos → 8 folios distintos y sin huecos; 4 registros
+simultáneos de la misma persona → 1 sola estancia y 1 solo folio.
+
+### Las cuentas tienen que cerrar
+
+El archivo y la base **no dan el mismo número**, y no es un error:
+
+- **298 filas** en el formulario
+- **2** filas sin RUT legible → no se importan (la persona queda sin ficha)
+- **1** RUT repetido → la misma persona en dos filas (dos correos)
+- = **295 personas** del formulario
+- **+1** ficha que llegó directo a la recepción, sin inscripción previa
+- = **296 fichas** en la base
+
+Por eso el botón "Actualizar" devuelve el desglose y la pantalla muestra
+**"295 personas del formulario y 1 que llegaron directo a la recepción = 296
+fichas en la base"**, con el detalle de las que no se pudieron importar (con su
+RUT tal como lo escribieron) y de las que vinieron duplicadas.
+
+`Refugio.rut_sin_leger` y `Refugio.rut_repetidos` guardan esas anomalías: son
+un hecho de la última importación, y tienen que poder mostrarse aunque no se
+vuelva a importar.
+
+### La revisión de las inscripciones
+
+La pantalla de ingreso revisa el formulario de inscripción **cada minuto**,
+pero solo si el refugio está en vivo: `Refugio.en_vivo` (o sea,
+`modo_actualizacion == 'minuto'`). Si el refugio no se está operando ahora,
+no tiene sentido estar preguntando.
+
+El botón "Actualizar" hace lo mismo a mano.
+
+La revisión es barata cuando no hay nada nuevo: baja el CSV, cuenta las filas
+y compara con `Refugio.inscripciones_importadas`. Si no grew, no importa nada
+(1 s contra los 6 s de una importación completa).
+
+`Refugio.fuente_inscripciones` es el link de la hoja (o la ruta del CSV). Lo
+deja anotado la propia importación, así que el comando de management también
+lo guarda.
+
+### Quién ve qué
+
+La **edición del refugio** (folio, cupos, publicación) es solo del
+superusuario: el staff ve el módulo pero no los botones de editar. El gate
+está en los templates (`{% if request.user.is_superuser %}`), no en las
+vistas: es una cuestión de qué se muestra, no de qué se puede hacer.
 
 ### Reglas
 

@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block extra_head %}
+<link rel="stylesheet" type="text/css" href="{% static 'refugio/refugio.css' %}">
+{% endblock %}
+
 {% block content %}
 <div id="content">
     <div style="background-color: #ffffff55; padding-bottom: 20px;">
@@ -43,6 +47,9 @@
                     </div>
                 </div>
             </div>
+
+            <!-- REFUGIO EN TIEMPO REAL -->
+            {% include 'refugio/_tarjeta.html' %}
 
             <!-- CIUDADES AMIGABLES -->
             <div class="col-12 col-md-6 mb-4">
@@ -107,4 +114,8 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'refugio/refugio.js' %}"></script>
 {% endblock %}

@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from ciudadespendientes.utils import get_client_ip, get_location_from_ip
 from ciudadespendientes.models import Zone
+from .choices import ACCESS_SECTIONS
 from .models import Account, Organization, RegistrationRequest, AccountActivationToken
 from .forms import RegistrationRequestForm
 from .utils import send_email
@@ -34,6 +35,41 @@ class StaffMixin(LoginRequiredMixin):
         return super().dispatch(request, *args, **kwargs)
 
 
+class ShelterMixin(LoginRequiredMixin):
+    """
+    Acceso al módulo del Refugio Ciclista.
+
+    Entra el staff y también las personas con `is_shelter`: estas últimas
+    solo pueden trabajar en el refugio, que es lo que el módulo hace
+    (el resto de la intranet exige `is_staff`, así que quedan fuera).
+    """
+    login_url = '/login/'
+
+    def dispatch(self, request, *args, **kwargs):
+        user = request.user
+        if not (user.is_staff or user.is_shelter):
+            return redirect('welcome')
+        return super().dispatch(request, *args, **kwargs)
+
+
+class SuperuserMixin(LoginRequiredMixin):
+    """
+    Solo el superusuario.
+
+    Para lo que cambia el refugio entero: el folio, los cupos y la
+    publicación en tiempo real.
+    """
+    login_url = '/login/'
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_superuser:
+            messages.error(
+                request,
+                "Esta sección es solo para administración.")
+            return redirect('refugio_dashboard')
+        return super().dispatch(request, *args, **kwargs)
+
+
 class RegistrationRequestCreateView(FormView):
     template_name = 'accounts/registration_request.html'
     form_class = RegistrationRequestForm
@@ -43,6 +79,13 @@ class RegistrationRequestCreateView(FormView):
         if request.user.is_authenticated:
             return redirect('welcome')
         return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        # Las secciones de acceso se pasan desde el modelo, para que el
+        # formulario no tenga una lista aparte que se desincronice.
+        ctx['access_sections'] = ACCESS_SECTIONS
+        return ctx
 
     def form_valid(self, form):
         data = form.cleaned_data

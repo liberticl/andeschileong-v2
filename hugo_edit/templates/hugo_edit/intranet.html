@@ -76,6 +76,7 @@ Dos bloques con funciones distintas:
 </h2>
 
 <div class="mc-sections">
+    {% if not solo_refugio %}
     <a class="mc-section" href="{% url 'hugo_activity_list' %}">
         <i class="fa fa-calendar-check-o mc-section__icon"></i>
         <h3 class="mc-section__name">Actividades</h3>
@@ -117,6 +118,14 @@ Dos bloques con funciones distintas:
         <h3 class="mc-section__name">Correos</h3>
         <p class="mc-section__hint">Envío masivo a socios</p>
         <div class="mc-section__meta">Plantillas y listados de receptores</div>
+    </a>
+    {% endif %}
+
+    <a class="mc-section" href="{% url 'refugio_dashboard' %}">
+        <i class="fa fa-bicycle mc-section__icon"></i>
+        <h3 class="mc-section__name">Refugio</h3>
+        <p class="mc-section__hint">Ciclista: ingresos y salidas</p>
+        <div class="mc-section__meta">{{ refugios_count }} ediciones · registro en vivo</div>
     </a>
 </div>
 

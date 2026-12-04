@@ -18,7 +18,17 @@ def staff_required(u):
     return u.is_active and u.is_staff
 
 
-@user_passes_test(staff_required, login_url='/login/')
+def staff_or_shelter(u):
+    """
+    Acceso a la portada de la intranet.
+
+    Las personas con acceso de refugio también entran: su portada muestra
+    solo la sección del refugio.
+    """
+    return u.is_active and (u.is_staff or u.is_shelter)
+
+
+@user_passes_test(staff_or_shelter, login_url='/login/')
 def intranet_dashboard(request):
     """Punto de entrada de la intranet.
 
@@ -28,6 +38,7 @@ def intranet_dashboard(request):
     """
     from accounts.models import RegistrationRequest
     from emails.models import EmailLog
+    from apps.refugio.models import Registro, Refugio
 
     actividades = Activity.objects.filter(is_deleted=False)
     noticias = Noticia.objects.filter(is_deleted=False)
@@ -36,6 +47,13 @@ def intranet_dashboard(request):
     borradores = (actividades.filter(is_published=False).count()
                   + noticias.filter(is_published=False).count()
                   + estudios.filter(is_published=False).count())
+
+    refugios = Refugio.objects.all()
+    refugio_actual = refugios.filter(activo=True).order_by('-anio').first()
+
+    # Las personas con acceso de refugio solo ven la sección del refugio:
+    # el resto de la intranet no les corresponde.
+    solo_refugio = (not request.user.is_staff) and request.user.is_shelter
 
     context = {
         'actividades_count': actividades.count(),
@@ -52,6 +70,13 @@ def intranet_dashboard(request):
         'emails_failed_count': EmailLog.objects.filter(
             status='failed').count(),
         'recientes_actividades': actividades.order_by('-date')[:5],
+        'refugios_count': refugios.count(),
+        'solo_refugio': solo_refugio,
+        'refugio_presentes': (Registro.objects.filter(
+            refugio=refugio_actual,
+            hora_ingreso__isnull=False,
+            hora_salida__isnull=True).count()
+            if refugio_actual else 0),
     }
     return render(request, 'hugo_edit/intranet.html', context)
 

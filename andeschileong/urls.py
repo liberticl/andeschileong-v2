@@ -33,6 +33,7 @@ urlpatterns = [
     path('recursos/ciudadespendientes/', include('ciudadespendientes.urls')),
     path('recursos/licitaciones/', include('licitaciones.urls')),
     path('recursos/mediciones/', include('apps.mediciones.urls')),
+    path('recursos/refugio/', include('apps.refugio.public_urls')),
     path('404/', views.error_404, name='error_404'),
     path('403/', views.error_403, name='error_403'),
     
@@ -47,6 +48,9 @@ urlpatterns = [
 
     # Emails (staff)
     path('', include('emails.urls')),
+
+    # Refugio Ciclista (intranet, solo staff)
+    path('intranet/refugio/', include('apps.refugio.urls')),
 ]
 
 

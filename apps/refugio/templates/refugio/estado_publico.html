@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+Página pública del estado del refugio.
+
+Solo cifras agregadas: ningún dato personal sale de acá.
+{% endcomment %}
+
+{% block extra_head %}
+<link rel="stylesheet" type="text/css" href="{% static 'refugio/refugio.css' %}">
+{% endblock %}
+
+{% block content %}
+<div id="content">
+    <div style="background-color: #ffffff55; padding-bottom: 20px;">
+        <br>
+        <h3 class="my-2" style="text-align: center;">
+            <b>REFUGIO CICLISTA{% if refugio %} {{ refugio.anio }}{% endif %}</b>
+        </h3>
+        {% if refugio %}
+        <p style="text-align: center; color: #6b6b6b;">
+            {{ refugio.ciudad }}{% if refugio.direccion %} · {{ refugio.direccion }}{% endif %}
+        </p>
+        {% endif %}
+    </div>
+
+    <div class="container mt-4 mb-5">
+        <div class="row justify-content-center">
+            {% include 'refugio/_tarjeta.html' %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'refugio/refugio.js' %}"></script>
+{% endblock %}

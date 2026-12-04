@@ -22,14 +22,36 @@ def welcome(request):
     user = request.user if request.user.is_authenticated else None
     organization = user.get_first_organization() if user else None
     permissions = [p.code for p in user.get_user_permissions()] if user else []
-    
+
     client_ip = get_client_ip(request)
     location_data = get_location_from_ip(client_ip)
-    
+
+    # Estado del Refugio Ciclista, para la tarjeta en tiempo real.
+    # Solo cifras agregadas: ningún dato personal sale de acá.
+    from apps.refugio.models import Refugio, Registro
+
+    refugio = None
+    presentes = ingresados = salidos = inscritos = 0
+    refugio_publico = (Refugio.objects.filter(publicar_en_vivo=True)
+                       .order_by('-anio').first())
+    if refugio_publico and refugio_publico.modo_actualizacion != 'oculto':
+        registros = Registro.objects.filter(refugio=refugio_publico)
+        refugio = refugio_publico
+        presentes = registros.filter(
+            hora_ingreso__isnull=False, hora_salida__isnull=True).count()
+        ingresados = registros.filter(hora_ingreso__isnull=False).count()
+        salidos = registros.filter(hora_salida__isnull=False).count()
+        inscritos = registros.count()
+
     return render(request, "ciudadespendientes/welcome.html",
                   {'user': user,
                    'organization': organization,
                    'permissions': permissions,
+                   'refugio': refugio,
+                   'presentes': presentes,
+                   'ingresados': ingresados,
+                   'salidos': salidos,
+                   'inscritos': inscritos,
                    'loc': location_data.get('loc')})
 
 

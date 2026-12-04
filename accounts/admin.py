@@ -14,14 +14,16 @@ class AccountAdmin(UserAdmin):
         'email', '_get_fullname', '_get_organizations', 'cellphone',
         'country', 'is_active', 'last_login')
     list_filter = (
-        'is_active', 'country', 'zones', 'permissions',)
+        'is_active', 'is_staff', 'is_shelter', 'country', 'zones',
+        'permissions',)
     fieldsets = (
         ('Información Personal', {
             'fields': (
                 'email', 'first_name', 'last_name', 'cellphone',
                 'birthdate', 'country', 'password',)}),
         ('Sobre el usuario', {
-            'fields': ('is_active', 'is_demo', 'is_staff', 'is_superuser',)}),
+            'fields': ('is_active', 'is_demo', 'is_staff', 'is_shelter',
+                       'is_superuser',)}),
         ('Accesos', {
             'fields': ('zones', 'permissions',)}),
         ('Fechas Importantes', {

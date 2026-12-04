@@ -1,0 +1,465 @@
+/* ==========================================================================
+   refugio.css — Módulo Refugio Ciclista
+   Andes Chile ONG | Ciudades Pendientes V2
+
+   Complementa el sistema visual de la intranet (intranet.css, clases mc-*).
+   No se reimplementa nada acá: se usan las clases mc-* que ya existen y se
+   agregan solo los patrones que el módulo necesita.
+
+   Lo nuevo:
+     .mc-folio          el folio, en monoespaciada (se dicta por radio)
+     .mc-panel--state   borde izquierdo de color según el estado
+     .mc-status--*      los cuatro estados de una persona en el refugio
+     .mc-refugio-*      helpers del módulo
+   ========================================================================== */
+
+/* ---------- El folio ---------- */
+/* El folio es lo que el voluntario dice por radio ("¿tiene el 42?"). Va
+   en monoespaciada del sistema, con tracking positivo: las cifras
+   consecutivas tienen que distinguirse. */
+
+.mc-folio {
+    font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 0.92rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--mc-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.mc-folio--lg {
+    font-size: 1.15rem;
+    letter-spacing: 0.06em;
+}
+
+.mc-folio--muted {
+    color: var(--mc-muted);
+    font-weight: 500;
+}
+
+/* ---------- Estado de una persona ---------- */
+/* Los cuatro estados que necesita el voluntario: está dentro, se fue,
+   está inscrita, o llegó sin inscripción. */
+
+.mc-status--present .mc-status__dot { background: var(--mc-ok); }
+.mc-status--present { color: var(--mc-ok); }
+
+.mc-status--left .mc-status__dot { background: #9aa2b4; }
+.mc-status--left { color: var(--mc-muted); }
+
+.mc-status--inscrito .mc-status__dot { background: var(--mc-blue); }
+.mc-status--inscrito { color: var(--mc-blue); }
+
+.mc-status--new .mc-status__dot { background: var(--mc-warn); }
+.mc-status--new { color: var(--mc-warn); }
+
+/* ---------- Panel con estado ---------- */
+/* El borde izquierdo lleva el color del estado. Es la idea del borde de
+   .mc-queue__item, aplicada a la ficha de una persona. */
+
+.mc-panel--state {
+    border-left: 3px solid var(--mc-blue-line);
+}
+
+.mc-panel--state--present { border-left-color: var(--mc-ok); }
+.mc-panel--state--left { border-left-color: #9aa2b4; }
+.mc-panel--state--inscrito { border-left-color: var(--mc-blue); }
+.mc-panel--state--new { border-left-color: var(--mc-warn); }
+
+/* ---------- Ficha de una persona ---------- */
+
+.mc-persona {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.mc-persona__main {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.mc-persona__name {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--mc-ink);
+    margin: 0 0 4px;
+}
+
+.mc-persona__meta {
+    font-size: 0.88rem;
+    color: var(--mc-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    align-items: center;
+}
+
+.mc-persona__folio {
+    flex: 0 0 auto;
+    text-align: right;
+}
+
+/* ---------- El buscador ---------- */
+/* El campo y el botón van en fila. El botón dentro del campo tapaba el
+   texto que se estaba escribiendo. */
+
+.mc-buscar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 560px;
+    flex-wrap: wrap;
+}
+
+.mc-buscar .mc-toolbar__search {
+    flex: 1 1 260px;
+}
+
+/* ---------- Errores de campo ---------- */
+/* El error va junto al campo que lo produjo. El campo además queda
+   marcado con el borde rojo que ya define intranet.css
+   (.mc-field--error). */
+
+.mc-error {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--mc-err);
+    margin-top: 5px;
+    line-height: 1.4;
+}
+
+/* ---------- Selector de bicicleta ---------- */
+/* La bicicleta se elige con radio, no con un desplegable: el desplegable
+   escondía la información y obligaba a abrirlo para ver qué bicycles
+   tenía la persona. */
+
+.mc-bici__opciones {
+    border: 1px solid var(--mc-blue-line);
+    border-radius: var(--mc-radius-sm);
+    background: var(--mc-blue-wash);
+    padding: 6px 16px;
+}
+
+.mc-bici__opciones > div {
+    display: block;
+}
+
+.mc-bici__opciones label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 9px 0;
+    font-size: 0.92rem;
+    color: var(--mc-ink);
+    cursor: pointer;
+}
+
+.mc-bici__opciones label + div label,
+.mc-bici__opciones div + div {
+    border-top: 1px solid rgba(216, 222, 245, 0.9);
+}
+
+.mc-bici__opciones input[type="radio"] {
+    width: 17px;
+    height: 17px;
+    margin: 2px 0 0;
+    flex: 0 0 17px;
+    accent-color: var(--mc-blue);
+}
+
+/* ---------- La pantalla de campo ---------- */
+/* Registro de ingreso: es la herramienta que se usa de pie, con prisa.
+   Por eso los grupos van en panels apilados y las acciones al final. */
+
+.mc-registro__grupo {
+    margin-bottom: 18px;
+}
+
+.mc-registro__grupo:last-child {
+    margin-bottom: 0;
+}
+
+.mc-registro__acciones {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 22px;
+}
+
+/* El folio que se asignará: se muestra antes de confirmar, para que el
+   voluntario vea el número antes de entregarlo. */
+
+.mc-registro__folio {
+    border: 1px solid var(--mc-blue-line);
+    border-radius: var(--mc-radius-sm);
+    background: var(--mc-blue-wash);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.mc-registro__folio-label {
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--mc-blue-deep);
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.mc-registro__folio-label .fa {
+    font-size: 0.9rem;
+}
+
+/* Aviso de que la persona ya tiene un ingreso abierto. */
+
+.mc-registro__abierto {
+    border: 1px solid #bfe0cd;
+    border-radius: var(--mc-radius-sm);
+    background: var(--mc-ok-wash);
+    padding: 14px 18px;
+}
+
+/* ---------- Selector de bicicleta ---------- */
+/* Cuando hay que escribir una bicicleta nueva, sus campos aparecen
+   debajo del selector. */
+
+.mc-bici__nueva {
+    border-left: 2px solid var(--mc-blue-line);
+    padding-left: 16px;
+    margin-top: 14px;
+}
+
+.mc-bici__lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.mc-bici__item {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--mc-hairline);
+    font-size: 0.9rem;
+    color: var(--mc-ink);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.mc-bici__item:last-child {
+    border-bottom: none;
+}
+
+.mc-bici__color {
+    font-size: 0.82rem;
+    color: var(--mc-muted);
+}
+
+/* ---------- Historial ---------- */
+/* El historial por edición: pocas filas y cada una lleva un dato
+   compuesto (año + folio + horas). Por eso es una lista, no una tabla. */
+
+.mc-historial {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.mc-historial__item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--mc-hairline);
+    flex-wrap: wrap;
+}
+
+.mc-historial__item:last-child {
+    border-bottom: none;
+}
+
+.mc-historial__anio {
+    flex: 0 0 56px;
+    font-family: 'Urbanist', sans-serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--mc-blue);
+}
+
+.mc-historial__main {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.mc-historial__meta {
+    font-size: 0.82rem;
+    color: var(--mc-muted);
+    margin-top: 2px;
+}
+
+/* ---------- Tarjeta pública en /recursos/ ---------- */
+/* A diferencia de las otras tarjetas de esa página, esta no lleva imagen:
+   un estado en vivo se ilustra con su propio número. */
+
+/* La tarjeta vive en la página pública, que no carga el CSS de la
+   intranet. Por eso define los tokens que usa: así se ve igual en los dos
+   lugares. */
+.mc-vivo {
+    --mc-blue: #2241a8;
+    --mc-blue-deep: #1a3380;
+    --mc-blue-wash: #eef1fb;
+    --mc-blue-line: #d8def5;
+    --mc-ink: #333;
+    --mc-muted: #6b6b6b;
+    --mc-surface: #ffffff;
+    --mc-hairline: #e4e4e4;
+    --mc-ok: #1e7a4d;
+    --mc-warn: #8a6100;
+
+    background: #fff;
+    border: 1px solid var(--mc-blue-line);
+    border-radius: 0.5rem;
+    overflow: hidden;
+    height: 100%;
+    /* La columna que lo contiene es d-flex, así que se estira hasta la
+       altura de la fila, igual que las tarjetas con imagen. */
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.mc-vivo__cuerpo {
+    padding: 1.5rem;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.mc-vivo__numero {
+    font-family: 'Urbanist', sans-serif;
+    font-weight: 300;
+    font-size: 3.4rem;
+    line-height: 1;
+    color: var(--mc-blue);
+    letter-spacing: -0.02em;
+    text-align: center;
+    margin: 0.5rem 0 0;
+}
+
+.mc-vivo__etiqueta {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mc-muted);
+    text-align: center;
+    margin: 8px 0 0;
+}
+
+.mc-vivo__cifras {
+    margin-top: 18px;
+    border-top: 1px solid var(--mc-hairline);
+    padding-top: 14px;
+}
+
+.mc-vivo__cifra {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 0.9rem;
+    padding: 5px 0;
+    color: var(--mc-muted);
+}
+
+.mc-vivo__cifra strong {
+    color: var(--mc-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.mc-vivo__pie {
+    border-top: 1px solid var(--mc-hairline);
+    padding: 10px 1.5rem;
+    font-size: 0.78rem;
+    color: var(--mc-muted);
+    background: #fafbfc;
+    text-align: center;
+}
+
+/* El punto que dice si el dato está vivo o es el último conocido. */
+
+.mc-vivo__punto {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 7px;
+    vertical-align: middle;
+}
+
+.mc-vivo__punto--vivo {
+    background: var(--mc-ok);
+}
+
+.mc-vivo__punto--manual {
+    background: var(--mc-warn);
+}
+
+/* ---------- Importación ---------- */
+
+.mc-import__resumen {
+    border: 1px solid var(--mc-hairline);
+    border-radius: var(--mc-radius-sm);
+    background: #fafbfc;
+    padding: 14px 18px;
+    font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: var(--mc-ink-soft);
+    white-space: pre-wrap;
+    overflow-x: auto;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 640px) {
+    .mc-persona {
+        gap: 12px;
+    }
+
+    .mc-persona__folio {
+        text-align: left;
+    }
+
+    .mc-registro__folio {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    .mc-registro__acciones .mc-btn {
+        width: 100%;
+    }
+
+    .mc-vivo__numero {
+        font-size: 2.6rem;
+    }
+
+    .mc-historial__anio {
+        flex-basis: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mc-vivo,
+    .mc-persona {
+        transition: none;
+    }
+}

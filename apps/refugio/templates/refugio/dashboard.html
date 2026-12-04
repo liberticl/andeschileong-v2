@@ -1,0 +1,171 @@
+{% extends 'refugio/base_refugio.html' %}
+
+{% comment %}
+Portada del módulo.
+
+Primero lo que requiere atención: quien no tiene teléfono y los teléfonos
+que no se pudieron leer. Después las cifras. Después el acceso a las
+secciones. Es la misma lógica de la portada de la intranet: arriba, lo
+pendiente.
+{% endcomment %}
+
+{% block title_icon %}fa-bicycle{% endblock %}
+{% block title %}Refugio Ciclista{% endblock %}
+{% block subtitle %}
+    {% if refugio %}{{ refugio.nombre }} · {{ refugio.ciudad }}{% else %}Sin refugio configurado{% endif %}
+{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--primary mc-btn--sm" href="{% url 'refugio_registro_create' %}">
+    <i class="fa fa-sign-in"></i>Registrar ingreso
+</a>
+{% endblock %}
+
+{% block content_body %}
+
+{% if not refugio %}
+<div class="mc-panel">
+    <div class="mc-empty">
+        <i class="fa fa-bicycle mc-empty__icon"></i>
+        <p class="mc-empty__title">No hay ningún refugio configurado</p>
+        <p class="mc-empty__text">Crea uno desde el admin para empezar a registrar ingresos.</p>
+        {% if request.user.is_superuser %}
+        <a class="mc-btn mc-btn--primary" href="{% url 'admin:refugio_refugio_add' %}">
+            <i class="fa fa-plus"></i>Crear refugio
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+
+<!-- ============ Requiere tu atención ============ -->
+{% if sin_telefono or telefonos_dudosos %}
+<h2 class="mc-panel__title" style="margin: 0 0 14px;">
+    <i class="fa fa-list-check"></i>Requiere tu atención
+</h2>
+
+<div class="mc-queue" style="margin-bottom: 34px;">
+    {% if sin_telefono %}
+    <a class="mc-queue__item mc-queue__item--todo"
+       href="{% url 'refugio_asistente_list' %}?q=">
+        <div class="mc-queue__label">
+            <i class="fa fa-phone"></i>Sin teléfono
+        </div>
+        <div class="mc-queue__count">{{ sin_telefono }}</div>
+        <div class="mc-queue__hint">
+            inscritos que no dejaron teléfono: no se les puede avisar
+        </div>
+    </a>
+    {% endif %}
+
+    {% if telefonos_dudosos %}
+    <a class="mc-queue__item mc-queue__item--todo"
+       href="{% url 'refugio_asistente_list' %}">
+        <div class="mc-queue__label">
+            <i class="fa fa-exclamation-triangle"></i>Teléfonos dudosos
+        </div>
+        <div class="mc-queue__count">{{ telefonos_dudosos }}</div>
+        <div class="mc-queue__hint">
+            números que no se pudieron normalizar: revísalos
+        </div>
+    </a>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- ============ Cifras ============ -->
+<h2 class="mc-panel__title" style="margin: 0 0 14px;">
+    <i class="fa fa-chart-bar"></i>En el refugio ahora
+</h2>
+
+<div class="mc-panel" style="margin-bottom: 34px;">
+    <div class="mc-panel__body">
+        <div class="mc-figures">
+            <div>
+                <div class="mc-figure mc-figure--ok">{{ presentes }}</div>
+                <span class="mc-figure__label">presentes</span>
+            </div>
+            <div>
+                <div class="mc-figure">{{ ingresados }}</div>
+                <span class="mc-figure__label">han ingresado</span>
+            </div>
+            <div>
+                <div class="mc-figure">{{ retirados }}</div>
+                <span class="mc-figure__label">ya se fueron</span>
+            </div>
+            <div>
+                <div class="mc-figure">{{ inscritos }}</div>
+                <span class="mc-figure__label">inscritos</span>
+            </div>
+            <div>
+                <div class="mc-figure">{{ bicicletas }}</div>
+                <span class="mc-figure__label">bicicletas</span>
+            </div>
+            {% if refugio.hay_cupos %}
+            <div>
+                <div class="mc-figure {% if ocupacion_pct and ocupacion_pct > 90 %}mc-figure--warn{% endif %}">
+                    {{ refugio.cupos_display }}
+                </div>
+                <span class="mc-figure__label">cupos</span>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if refugio.hay_cupos and ocupacion_pct is not None %}
+        <div style="margin-top: 22px;">
+            <div class="mc-split" role="img"
+                 aria-label="{{ presentes }} de {{ refugio.cupos }} cupos ocupados">
+                <span class="mc-split__seg mc-split__seg--sent"
+                      style="width: {% widthratio presentes refugio.cupos 100 %}%"></span>
+            </div>
+            <p style="margin: 8px 0 0; font-size: 0.83rem; color: var(--mc-muted);">
+                {{ ocupacion_pct }}% de los cupos del recinto
+            </p>
+        </div>
+        {% elif not refugio.hay_cupos %}
+        <p style="margin: 22px 0 0; font-size: 0.83rem; color: var(--mc-muted);">
+            No hay una cantidad estimada de cupos para este refugio.
+        </p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ============ Secciones ============ -->
+<h2 class="mc-panel__title" style="margin: 0 0 14px;">
+    <i class="fa fa-layer-group"></i>La herramienta
+</h2>
+
+<div class="mc-sections">
+    <a class="mc-section" href="{% url 'refugio_registro_create' %}">
+        <i class="fa fa-sign-in mc-section__icon"></i>
+        <h3 class="mc-section__name">Ingreso / salida</h3>
+        <p class="mc-section__hint">Busca por RUT o correo y entrega el folio</p>
+        <div class="mc-section__meta">{{ presentes }} personas dentro ahora</div>
+    </a>
+
+    <a class="mc-section" href="{% url 'refugio_asistente_list' %}">
+        <i class="fa fa-users mc-section__icon"></i>
+        <h3 class="mc-section__name">Asistentes</h3>
+        <p class="mc-section__hint">Fichas, bicicletas e historial</p>
+        <div class="mc-section__meta">{{ inscritos }} inscritos</div>
+    </a>
+
+    <a class="mc-section" href="{% url 'refugio_registro_list' %}">
+        <i class="fa fa-list mc-section__icon"></i>
+        <h3 class="mc-section__name">Registros</h3>
+        <p class="mc-section__hint">Ingresos y salidas de esta edición</p>
+        <div class="mc-section__meta">{{ ingresados }} ingresos, {{ retirados }} salidas</div>
+    </a>
+
+    {% if request.user.is_superuser %}
+    <a class="mc-section" href="{% url 'refugio_refugio_list' %}">
+        <i class="fa fa-building mc-section__icon"></i>
+        <h3 class="mc-section__name">Refugios</h3>
+        <p class="mc-section__hint">Ediciones, folio y publicación</p>
+        <div class="mc-section__meta">Configuración y otras ediciones</div>
+    </a>
+    {% endif %}
+</div>
+
+{% endif %}
+{% endblock %}

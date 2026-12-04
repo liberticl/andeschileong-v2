@@ -20,8 +20,16 @@
 <link rel="preload" as="style" type="text/css" href="{% static 'ciudadespendientes/main.css' %}"
     onload="this.rel='stylesheet'">
 <link rel="stylesheet" type="text/css" href="{% static 'css/accounts.css' %}">
+<!--
+    Font Awesome 6.
+    El shim oficial (v4-shims) mantiene los nombres de FA4 que usa el
+    proyecto (los "-o" finales, fa-bar-chart, fa-money, fa-external-link y
+    los iconos de marca), de modo que los templates no cambian de clase.
+-->
 <link rel="stylesheet" type="text/css"
-    href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+    href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css">
+<link rel="stylesheet" type="text/css"
+    href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/v4-shims.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..900;1,100..900&display=swap"

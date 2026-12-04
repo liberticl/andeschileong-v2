@@ -1,0 +1,24 @@
+{% comment %}
+Un campo de formulario, con su error al lado.
+
+Uso:
+    {% include 'refugio/includes/campo.html' with field=form_persona.rut %}
+
+El error va junto al campo que lo produjo, no en un aviso aparte arriba:
+si el aviso no dice qué campo hay que corregir, el volunteer no sabe
+dónde mirar. El campo con error además queda marcado (borde rojo).
+{% endcomment %}
+
+<div class="mc-field {% if field.errors %}mc-field--error{% endif %}">
+    <label for="{{ field.id_for_label }}" class="mc-label">
+        {{ field.label }}
+        {% if field.field.required %}<span style="color: var(--mc-err);">*</span>{% endif %}
+    </label>
+    {{ field }}
+    {% if field.help_text %}
+    <span class="mc-help">{{ field.help_text }}</span>
+    {% endif %}
+    {% for error in field.errors %}
+    <span class="mc-error">{{ error }}</span>
+    {% endfor %}
+</div>

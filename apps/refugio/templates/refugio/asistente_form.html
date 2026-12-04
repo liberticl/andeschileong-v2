@@ -1,0 +1,66 @@
+{% extends 'refugio/base_refugio.html' %}
+
+{% block title_icon %}fa-user-plus{% endblock %}
+{% block title %}Nueva ficha{% endblock %}
+{% block subtitle %}Alta manual de una persona.{% endblock %}
+{% block nav %}asistentes{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--ghost mc-btn--sm" href="{% url 'refugio_asistente_list' %}">
+    <i class="fa fa-arrow-left"></i>Asistentes
+</a>
+{% endblock %}
+
+{% block content_body %}
+
+{% if messages %}
+{% for message in messages %}
+{% include 'refugio/includes/alerta.html' with message=message %}
+{% endfor %}
+{% endif %}
+
+<div class="mc-panel" style="max-width: 720px;">
+    <div class="mc-panel__body">
+        <form method="post">
+            {% csrf_token %}
+            {% if form.errors %}
+            <div class="mc-alert mc-alert--error">
+                <span class="mc-alert__title">Revisa los datos</span>
+                <ul>
+                    {% for field, errors in form.errors.items %}
+                    {% for error in errors %}
+                    <li>{{ field }}: {{ error }}</li>
+                    {% endfor %}
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <div class="mc-vars__grid">
+                {% for field in form %}
+                <div class="mc-field">
+                    <label for="{{ field.id_for_label }}" class="mc-label">
+                        {{ field.label }}
+                        {% if field.field.required %}<span style="color: var(--mc-err);">*</span>{% endif %}
+                    </label>
+                    {{ field }}
+                    {% if field.help_text %}
+                    <span class="mc-help">{{ field.help_text }}</span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="mc-registro__acciones">
+                <button type="submit" class="mc-btn mc-btn--primary">
+                    <i class="fa fa-check"></i>Crear ficha
+                </button>
+                <a class="mc-btn mc-btn--quiet" href="{% url 'refugio_asistente_list' %}">
+                    <i class="fa fa-times"></i>Cancelar
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

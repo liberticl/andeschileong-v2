@@ -1,0 +1,151 @@
+{% extends 'refugio/base_refugio.html' %}
+
+{% comment %}
+La ficha de una estancia: donde se verifica la informacion de la persona
+y su bicicleta, y desde donde se registra la salida.
+
+Es la pantalla de la recepcion a la hora de salida: primero se comprueba
+que el folio es de la persona correcta, recien despues se anota que se
+fue.
+{% endcomment %}
+
+{% block title_icon %}fa-ticket{% endblock %}
+{% block title %}Registro{% endblock %}
+{% block subtitle %}Se verifica la persona y su bicicleta antes de anotar la salida.{% endblock %}
+{% block nav %}registros{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--ghost mc-btn--sm" href="{% url 'refugio_registro_list' %}">
+    <i class="fa fa-arrow-left"></i>Registros
+</a>
+{% endblock %}
+
+{% block content_body %}
+
+{% if messages %}
+{% for message in messages %}
+{% include 'refugio/includes/alerta.html' with message=message %}
+{% endfor %}
+{% endif %}
+
+<!-- ============ La persona ============ -->
+<div class="mc-panel mc-panel--state mc-panel--state--{{ registro.estado }}"
+     style="margin-bottom: 18px;">
+    <div class="mc-panel__head">
+        <h2 class="mc-panel__title">
+            <i class="fa fa-user"></i>{{ registro.asistente.get_full_name }}
+        </h2>
+        <div class="mc-actions">
+            <span class="mc-status mc-status--{{ registro.estado }}">
+                <span class="mc-status__dot"></span>{{ registro.etiqueta_estado }}
+            </span>
+        </div>
+    </div>
+    <div class="mc-panel__body">
+        <div class="mc-facts">
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Folio</span>
+                <span class="mc-facts__val mc-folio mc-folio--lg">{{ registro.codigo|default:"Sin folio" }}</span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">RUT</span>
+                <span class="mc-facts__val mc-folio">{{ registro.asistente.rut }}</span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Correo</span>
+                <span class="mc-facts__val">{{ registro.asistente.email|default:"—" }}</span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Teléfono</span>
+                <span class="mc-facts__val">{{ registro.asistente.phone|default:"Sin teléfono" }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ La bicicleta ============ -->
+<div class="mc-panel" style="margin-bottom: 18px;">
+    <div class="mc-panel__head">
+        <h2 class="mc-panel__title">
+            <i class="fa fa-bicycle"></i>Bicicleta
+        </h2>
+        <span class="mc-panel__hint">La que trajo al refugio</span>
+    </div>
+    <div class="mc-panel__body">
+        <div class="mc-facts">
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Marca</span>
+                <span class="mc-facts__val">{{ registro.bicicleta.marca|default:"—" }}</span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Modelo</span>
+                <span class="mc-facts__val">{{ registro.bicicleta.modelo|default:"—" }}</span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Color</span>
+                <span class="mc-facts__val">{{ registro.bicicleta.color|default:"—" }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ Ingreso y salida ============ -->
+<div class="mc-panel" style="margin-bottom: 18px;">
+    <div class="mc-panel__head">
+        <h2 class="mc-panel__title">
+            <i class="fa fa-clock-o"></i>Ingreso y salida
+        </h2>
+        {% if registro.duracion_texto %}
+        <span class="mc-panel__hint">{{ registro.duracion_texto }} dentro del refugio</span>
+        {% endif %}
+    </div>
+    <div class="mc-panel__body">
+        <div class="mc-facts">
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Ingreso</span>
+                <span class="mc-facts__val">
+                    {% if registro.hora_ingreso %}
+                        {{ registro.hora_ingreso|date:"d/m/Y H:i" }}
+                    {% else %}
+                        Todavía no ha ingresado
+                    {% endif %}
+                </span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Salida</span>
+                <span class="mc-facts__val">
+                    {% if registro.hora_salida %}
+                        {{ registro.hora_salida|date:"d/m/Y H:i" }}
+                    {% else %}
+                        {% if registro.hora_ingreso %}Dentro del refugio{% else %}—{% endif %}
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+
+        {% if abierto %}
+        <div class="mc-actions" style="margin-top: 20px;">
+            <form method="post" action="{% url 'refugio_registro_detail' registro.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="mc-btn mc-btn--primary">
+                    <i class="fa fa-sign-out"></i>Registrar salida
+                </button>
+            </form>
+            <span class="mc-panel__hint">
+                Se anota que la persona se va del refugio.
+            </span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="mc-actions">
+    <a class="mc-btn mc-btn--quiet" href="{% url 'refugio_registro_list' %}">
+        <i class="fa fa-arrow-left"></i>Volver a los registros
+    </a>
+    <a class="mc-btn mc-btn--quiet" href="{% url 'refugio_asistente_detail' registro.asistente.pk %}">
+        <i class="fa fa-id-card"></i>Ver la ficha de la persona
+    </a>
+</div>
+
+{% endblock %}

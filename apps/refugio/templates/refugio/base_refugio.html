@@ -1,0 +1,38 @@
+{% extends 'intranet_base.html' %}
+
+{% comment %}
+Base de la consola del Refugio Ciclista (/intranet/refugio/*).
+
+Extiende la base general de la intranet, de modo que el módulo comparte
+encabezado y sistema visual con el resto. La navegación del módulo va en
+el bloque 'nav_bar'.
+{% endcomment %}
+
+{% load static %}
+
+{% block extra_head %}
+<link rel="stylesheet" type="text/css" href="{% static 'refugio/refugio.css' %}">
+{% endblock %}
+
+{% block nav_bar %}
+<nav class="mc-nav" aria-label="Secciones del refugio">
+    <a class="mc-nav__link {% if nav == 'registro' %}mc-nav__link--active{% endif %}"
+       href="{% url 'refugio_registro_create' %}">
+        <i class="fa fa-sign-in"></i>Ingreso / salida
+    </a>
+    <a class="mc-nav__link {% if nav == 'asistentes' %}mc-nav__link--active{% endif %}"
+       href="{% url 'refugio_asistente_list' %}">
+        <i class="fa fa-users"></i>Asistentes
+    </a>
+    <a class="mc-nav__link {% if nav == 'registros' %}mc-nav__link--active{% endif %}"
+       href="{% url 'refugio_registro_list' %}">
+        <i class="fa fa-list"></i>Registros
+    </a>
+    {% if request.user.is_superuser %}
+    <a class="mc-nav__link {% if nav == 'refugios' %}mc-nav__link--active{% endif %}"
+       href="{% url 'refugio_refugio_list' %}">
+        <i class="fa fa-building"></i>Refugios
+    </a>
+    {% endif %}
+</nav>
+{% endblock %}

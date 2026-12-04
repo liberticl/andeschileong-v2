@@ -1,0 +1,59 @@
+{% comment %}
+Tarjeta de ocupación del refugio, para /recursos/.
+
+A diferencia de las otras tarjetas de esa página, esta no lleva imagen: un
+estado en vivo no se ilustra con una foto, se ilustra con su propio número.
+
+Solo muestra cifras agregadas. Ningún dato personal sale de acá: un folio,
+un RUT o una hora exacta de entrada permitirían identificar a alguien.
+
+La tarjeta funciona sin JavaScript: el HTML ya trae los valores correctos
+desde el servidor. El refresco de 60 segundos solo la mantiene al día.
+{% endcomment %}
+
+{% if refugio and refugio.modo_actualizacion != 'oculto' %}
+<div class="col-12 col-md-6 mb-4 d-flex">
+    <div class="mc-vivo" id="refugio-vivo"
+         data-modo="{{ refugio.modo_actualizacion }}"
+         data-url="{% url 'refugio_estado_json' %}">
+
+        <div class="mc-vivo__cuerpo">
+            <p class="mc-vivo__etiqueta" style="margin-top: 0;">
+                {% if refugio.modo_actualizacion == 'minuto' %}
+                    <span class="mc-vivo__punto mc-vivo__punto--vivo"></span>En vivo
+                {% else %}
+                    <span class="mc-vivo__punto mc-vivo__punto--manual"></span>Último dato
+                {% endif %}
+            </p>
+
+            <p class="mc-vivo__numero" data-campo="presentes">{{ presentes }}</p>
+            <p class="mc-vivo__etiqueta">presentes ahora</p>
+
+            <div class="mc-vivo__cifras">
+                <div class="mc-vivo__cifra">
+                    <span>Han ingresado</span>
+                    <strong data-campo="ingresados">{{ ingresados }}</strong>
+                </div>
+                <div class="mc-vivo__cifra">
+                    <span>Han salido</span>
+                    <strong data-campo="salidos">{{ salidos }}</strong>
+                </div>
+                <div class="mc-vivo__cifra">
+                    <span>Inscritos</span>
+                    <strong data-campo="inscritos">{{ inscritos }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="mc-vivo__pie" data-campo="pie">
+            {% if refugio.actualizado_en %}
+                Actualizado: {{ refugio.actualizado_en|date:"d/m H:i" }}
+            {% elif refugio.modo_actualizacion == 'minuto' %}
+                Actualizándose cada minuto
+            {% else %}
+                Sin mediciones todavía
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}

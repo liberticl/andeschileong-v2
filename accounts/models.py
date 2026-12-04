@@ -67,6 +67,8 @@ class Account(PermissionsMixin, AbstractBaseUser):
 
     is_active = models.BooleanField(default=True, verbose_name="Activo")
     is_demo = models.BooleanField(default=False, verbose_name="Demo")
+    is_shelter = models.BooleanField(default=False,
+                                       verbose_name="Staff de Refugio Ciclista")
     is_staff = models.BooleanField(default=False,
                                    verbose_name="Andes Chile ONG")
     is_superuser = models.BooleanField(default=False,
@@ -83,7 +85,11 @@ class Account(PermissionsMixin, AbstractBaseUser):
         verbose_name="Celular", max_length=56, blank=True,
         validators=[
             RegexValidator(
-                r"^\+?\d{10-14}$",
+                # El rango del cuantificador va con coma: {10,14}. Con
+                # guion, {10-14}, el motor lo toma como texto literal y
+                # el patrón no calza nunca: ningún celular se podía
+                # guardar.
+                r"^\+?\d{10,14}$",
                 "Sólo numeros en formato internacional (+56912345678).",
                 "Número inválido"
             )
@@ -342,6 +348,10 @@ class RegistrationRequest(models.Model):
             is_staff=False,
             change_password=True,
         )
+        if self.access_section == 'refugio':
+            # Acceso de refugio: entra a la intranet, pero solo al módulo
+            # del Refugio Ciclista.
+            account.is_shelter = True
         org, _ = Organization.objects.get_or_create(
             name=self.organization_name,
             defaults={

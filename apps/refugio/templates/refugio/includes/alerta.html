@@ -1,0 +1,16 @@
+{% comment %}
+Un aviso de mensaje.
+
+Uso:
+    {% include 'refugio/includes/alerta.html' with message=m %}
+
+Las etiquetas que produce Django son info, success, warning y error. El
+sistema visual tiene --info, --error y --ok, así que 'success' se
+mapea a 'ok'.
+{% endcomment %}
+
+{% with nivel=message.tags|default:'info' %}
+<div class="mc-alert mc-alert--{% if nivel == 'success' %}ok{% else %}{{ nivel }}{% endif %}">
+    {{ message }}
+</div>
+{% endwith %}

@@ -42,8 +42,9 @@
                 <label for="id_access_section" class="form-label">Sección de acceso <span class="text-danger">*</span></label>
                 <select name="access_section" id="id_access_section" class="form-control" required>
                     <option value="">-- Selecciona una sección --</option>
-                    <option value="ciudadespendientes">Ciudades Pendientes</option>
-                    <option value="intranet">Intranet CMS</option>
+                    {% for valor, etiqueta in access_sections %}
+                    <option value="{{ valor }}">{{ etiqueta }}</option>
+                    {% endfor %}
                 </select>
             </div>
         </div>

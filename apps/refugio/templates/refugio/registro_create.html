@@ -1,0 +1,499 @@
+{% extends 'refugio/base_refugio.html' %}
+
+{% comment %}
+La pantalla de campo: registrar el ingreso de una persona.
+
+Es el formulario de UNA persona, no un listado. Se busca por RUT o correo;
+si la ficha no existe, se crea en el mismo formulario. La bicicleta se
+elige de las que ya tiene la persona (radio, no desplegable: el
+desplegable escondía la información) o se escribe una nueva.
+
+El folio que se asigna se muestra antes de confirmar: el voluntario ve el
+número antes de entregarlo.
+{% endcomment %}
+
+{% block title_icon %}fa-sign-in{% endblock %}
+{% block title %}Registrar ingreso o salida{% endblock %}
+{% block subtitle %}
+    {% if refugio %}{{ refugio.nombre }} · {{ refugio.ciudad }}{% else %}Sin refugio configurado{% endif %}
+{% endblock %}
+{% block nav %}registro{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--quiet mc-btn--sm" href="{% url 'refugio_registro_list' %}">
+    <i class="fa fa-list"></i>Registros y salidas
+</a>
+{% endblock %}
+
+{% block content_body %}
+
+{% if messages %}
+{% for message in messages %}
+{% include 'refugio/includes/alerta.html' with message=message %}
+{% endfor %}
+{% endif %}
+
+<!-- ============ Buscar persona ============ -->
+<div class="mc-panel" style="margin-bottom: 18px;">
+    <div class="mc-panel__head">
+        <h2 class="mc-panel__title">
+            <i class="fa fa-search"></i>Buscar persona
+        </h2>
+        <div class="mc-actions">
+            <span class="mc-panel__hint" id="estado-refresco"
+                  style="display: none;"></span>
+            <button type="button" class="mc-btn mc-btn--quiet mc-btn--sm"
+                    id="actualizar-inscripciones">
+                <i class="fa fa-refresh"></i>Actualizar
+            </button>
+        </div>
+    </div>
+    <div class="mc-panel__body">
+        <!-- El botón va dentro del formulario (si queda fuera, no envía la
+             búsqueda) y al lado del campo, no encima: encima tapaba el
+             texto que se estaba escribiendo. -->
+        <form method="get" action="{% url 'refugio_registro_create' %}"
+              class="mc-buscar">
+            <div class="mc-toolbar__search">
+                <i class="fa fa-search"></i>
+                <input type="text" name="q" value="{{ q }}"
+                       placeholder="Folio, RUT o correo"
+                       aria-label="Buscar por folio, RUT o correo"
+                       autocomplete="off">
+            </div>
+            <button type="submit" class="mc-btn mc-btn--ghost mc-btn--sm">
+                <i class="fa fa-search"></i>Buscar
+            </button>
+        </form>
+        {% if q %}
+        <div class="mc-actions" style="margin-top: 14px;">
+            <a class="mc-btn mc-btn--quiet mc-btn--sm"
+               href="{% url 'refugio_registro_create' %}">
+                <i class="fa fa-times"></i>Limpiar búsqueda
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Las cuentas: por que el archivo y la base no dan el mismo numero. -->
+<div class="mc-panel mc-hidden" id="detalle-refresco" style="margin-bottom: 18px;">
+    <div class="mc-panel__head">
+        <h2 class="mc-panel__title">
+            <i class="fa fa-table"></i>Como cuadran las cuentas
+        </h2>
+    </div>
+    <div class="mc-panel__body"></div>
+</div>
+
+{% if asistente %}
+
+<!-- ============ Persona encontrada ============ -->
+<div class="mc-panel mc-panel--state mc-panel--state--{{ asistente.estado }}"
+     style="margin-bottom: 18px;">
+    <div class="mc-panel__head">
+        <h2 class="mc-panel__title">
+            <i class="fa fa-user"></i>{{ asistente.get_full_name }}
+        </h2>
+        <div class="mc-actions">
+            <span class="mc-status mc-status--{{ asistente.estado }}">
+                <span class="mc-status__dot"></span>{{ asistente.etiqueta_estado }}
+            </span>
+        </div>
+    </div>
+    <div class="mc-panel__body">
+        <div class="mc-facts">
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">RUT</span>
+                <span class="mc-facts__val mc-folio">{{ asistente.rut }}</span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Correo</span>
+                <span class="mc-facts__val">{{ asistente.email|default:"—" }}</span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Teléfono</span>
+                <span class="mc-facts__val">
+                    {{ asistente.phone|default:"Sin teléfono" }}
+                    {% if telefono_problema %}
+                    <span class="mc-tag" style="background: var(--mc-err-wash);
+                          border-color: #f0c4c1; color: #7d1a15;">Revisar</span>
+                    {% endif %}
+                </span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Cómo se enteró</span>
+                <span class="mc-facts__val">{{ asistente.referral_source|default:"—" }}</span>
+            </div>
+        </div>
+
+        {% if telefono_problema %}
+        <div class="mc-alert mc-alert--error" style="margin-top: 16px;">
+            <span class="mc-alert__title">El teléfono no sirve</span>
+            {{ telefono_problema }}
+            <br>
+            Se puede corregir aquí mismo, abajo. El número tiene que estar en
+            formato internacional (con el + y el código de país). Se aceptan
+            números de cualquier país.
+        </div>
+        {% endif %}
+
+        {% if registro %}
+        <div class="mc-registro__abierto" style="margin-top: 16px;">
+            <div style="display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; align-items: center;">
+                <span>
+                    <span class="mc-folio mc-folio--lg">{{ registro.codigo }}</span>
+                    <span style="color: var(--mc-muted); font-size: 0.86rem; margin-left: 10px;">
+                        ingreso {{ registro.hora_ingreso|date:"d/m H:i" }}
+                    </span>
+                </span>
+                <a class="mc-btn mc-btn--ghost mc-btn--sm"
+                   href="{% url 'refugio_registro_detail' registro.pk %}">
+                    <i class="fa fa-ticket"></i>Ver el registro
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endif %}
+
+<!-- ============ Registro ============ -->
+<form method="post" action="{% url 'refugio_registro_create' %}">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="ingreso">
+    {% if asistente %}
+    <input type="hidden" name="persona-rut" value="{{ asistente.rut }}">
+    {% endif %}
+
+    <!-- ============ Persona ============ -->
+    <div class="mc-panel" style="margin-bottom: 18px;">
+        <div class="mc-panel__head">
+            <h2 class="mc-panel__title">
+                <i class="fa fa-user"></i>Persona
+            </h2>
+            {% if asistente %}
+            <div class="mc-actions">
+                <button type="button" class="mc-btn mc-btn--quiet mc-btn--sm"
+                        id="editar-persona">
+                    <i class="fa fa-pencil"></i>Editar datos de la persona
+                </button>
+            </div>
+            {% else %}
+            <span class="mc-panel__hint">Si no hay ficha, se crea aquí</span>
+            {% endif %}
+        </div>
+        <div class="mc-panel__body">
+
+            {% if form_persona.errors and not form_persona.instance.pk %}
+            <div class="mc-alert mc-alert--error">
+                <span class="mc-alert__title">Faltan datos de la persona</span>
+                <ul>
+                    {% for field, errors in form_persona.errors.items %}
+                    {% for error in errors %}
+                    <li>{{ field }}: {{ error }}</li>
+                    {% endfor %}
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {% if asistente %}
+            <!-- La persona ya tiene ficha: se muestran los datos. Los
+                 campos editables están ocultos y aparecen al pedir la
+                 edición. -->
+            <input type="hidden" name="editar-persona" value="0" id="editar-persona-flag">
+            <div class="mc-facts" id="datos-persona"
+                 {% if mostrar_edicion %}style="display: none;"{% endif %}>
+                <div class="mc-facts__row">
+                    <span class="mc-facts__key">Nombre</span>
+                    <span class="mc-facts__val">{{ asistente.get_full_name }}</span>
+                </div>
+                <div class="mc-facts__row">
+                    <span class="mc-facts__key">RUT</span>
+                    <span class="mc-facts__val mc-folio">{{ asistente.rut }}</span>
+                </div>
+                <div class="mc-facts__row">
+                    <span class="mc-facts__key">Correo</span>
+                    <span class="mc-facts__val">{{ asistente.email|default:"—" }}</span>
+                </div>
+                <div class="mc-facts__row">
+                    <span class="mc-facts__key">Teléfono</span>
+                    <span class="mc-facts__val">
+                        {{ asistente.phone|default:"Sin teléfono" }}
+                        {% if telefono_problema %}
+                        <span class="mc-tag" style="background: var(--mc-err-wash);
+                              border-color: #f0c4c1; color: #7d1a15;">Revisar</span>
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+            <div class="mc-vars__grid" id="editar-persona-campos"
+                 {% if not mostrar_edicion %}style="display: none;"{% endif %}>
+                {% include 'refugio/includes/campo.html' with field=form_persona.first_name %}
+                {% include 'refugio/includes/campo.html' with field=form_persona.last_name %}
+                {% include 'refugio/includes/campo.html' with field=form_persona.rut %}
+                {% include 'refugio/includes/campo.html' with field=form_persona.phone %}
+                {% include 'refugio/includes/campo.html' with field=form_persona.email %}
+            </div>
+            {% else %}
+            <!-- Persona nueva: se crea con estos datos. -->
+            <input type="hidden" name="editar-persona" value="1">
+            <div class="mc-vars__grid">
+                {% include 'refugio/includes/campo.html' with field=form_persona.first_name %}
+                {% include 'refugio/includes/campo.html' with field=form_persona.last_name %}
+                {% include 'refugio/includes/campo.html' with field=form_persona.rut %}
+                {% include 'refugio/includes/campo.html' with field=form_persona.phone %}
+                {% include 'refugio/includes/campo.html' with field=form_persona.email %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ============ Bicicleta ============ -->
+    <div class="mc-panel" style="margin-bottom: 18px;">
+        <div class="mc-panel__head">
+            <h2 class="mc-panel__title">
+                <i class="fa fa-bicycle"></i>Bicicleta
+            </h2>
+            <span class="mc-panel__hint">Marca, modelo y color</span>
+        </div>
+        <div class="mc-panel__body">
+
+            {% if form_registro.bicicleta.errors %}
+            <div class="mc-alert mc-alert--error">
+                <span class="mc-alert__title">Falta elegir la bicicleta</span>
+                <ul>
+                    {% for error in form_registro.bicicleta.errors %}
+                    <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {% if form_bici.errors %}
+            <div class="mc-alert mc-alert--error">
+                <span class="mc-alert__title">Faltan datos de la bicicleta</span>
+                <ul>
+                    {% for field, errors in form_bici.errors.items %}
+                    {% for error in errors %}
+                    <li>{{ field }}: {{ error }}</li>
+                    {% endfor %}
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <!-- La bicicleta se muestra como la persona: en una ficha de
+                 datos, no en un desplegable que esconde la información. -->
+            <div class="mc-bici__opciones">
+                {{ form_registro.bicicleta }}
+            </div>
+            {% for error in form_registro.bicicleta.errors %}
+            <span class="mc-error">{{ error }}</span>
+            {% endfor %}
+
+            <div class="mc-bici__nueva">
+                <p class="mc-vars__title" style="margin-bottom: 10px;">
+                    <i class="fa fa-plus"></i>Si es una bicicleta nueva
+                </p>
+                <div class="mc-vars__grid">
+                    {% include 'refugio/includes/campo.html' with field=form_bici.marca %}
+                    {% include 'refugio/includes/campo.html' with field=form_bici.modelo %}
+                    {% include 'refugio/includes/campo.html' with field=form_bici.color %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ El folio ============ -->
+    <div class="mc-registro__folio" style="margin-bottom: 18px;">
+        <span class="mc-registro__folio-label">
+            <i class="fa fa-ticket"></i>Folio que se asignará
+        </span>
+        <span class="mc-folio mc-folio--lg">{{ folio_preview }}</span>
+    </div>
+
+    <div class="mc-registro__acciones">
+        {% if registro %}
+        <!-- La persona ya esta dentro: no se puede volver a ingresar.
+             La salida se registra desde su ficha de registro. -->
+        <a class="mc-btn mc-btn--primary"
+           href="{% url 'refugio_registro_detail' registro.pk %}">
+            <i class="fa fa-sign-out"></i>Registrar salida
+        </a>
+        {% else %}
+        <button type="submit" class="mc-btn mc-btn--primary">
+            <i class="fa fa-sign-in"></i>Registrar ingreso
+        </button>
+        {% endif %}
+        <a class="mc-btn mc-btn--quiet" href="{% url 'refugio_registro_create' %}">
+            <i class="fa fa-times"></i>Limpiar
+        </a>
+    </div>
+</form>
+
+<script>
+(function () {
+    // ---- Actualizar las inscripciones ---------------------------------
+    //
+    // Trae la gente que se inscribió en el formulario después de la
+    // última importación. El botón lo hace a mano; además se revisa solo
+    // cada minuto, pero solo mientras el refugio está en vivo: si no se
+    // está operando ahora, no tiene sentido estar preguntando.
+    var botonActualizar = document.getElementById('actualizar-inscripciones');
+    var estado = document.getElementById('estado-refresco');
+
+    function avisar(mensaje, tipo) {
+        if (!estado) { return; }
+        estado.textContent = mensaje;
+        estado.style.display = mensaje ? 'inline-flex' : 'none';
+        estado.className = 'mc-status mc-status--' + (tipo || 'draft');
+    }
+
+    // El detalle de la revision: por que el archivo y la base no dan el
+    // mismo numero. Sin esto, la diferencia parece un error.
+    function detalle(datos) {
+        var caja = document.getElementById('detalle-refresco');
+        if (!caja) { return; }
+        var d = datos.desglose || {};
+        var partes = [];
+
+        if (d.filas) {
+            partes.push(d.filas + ' filas en el formulario');
+        }
+        if (d.fichas_en_base) {
+            partes.push(d.fichas_en_base + ' fichas en la base');
+        }
+        if (d.omitidas) {
+            partes.push(d.omitidas + ' sin RUT legible');
+        }
+        if (d.repetidos) {
+            partes.push(d.repetidos + (d.repetidos === 1
+                ? ' RUT repetido' : ' RUT repetidos'));
+        }
+
+        var html = '<p style="margin: 0 0 8px; font-size: 0.83rem; color: var(--mc-muted);">'
+                 + partes.join(' · ') + '</p>';
+
+        // La cuenta explicada, para que se entienda de donde sale.
+        if (d.del_archivo !== undefined) {
+            html += '<p style="margin: 0 0 12px; font-size: 0.85rem; color: var(--mc-ink);">'
+                  + d.del_archivo + ' personas del formulario'
+                  + (d.de_la_recepcion
+                     ? ' y ' + d.de_la_recepcion + ' que llegaron directo a la recepción'
+                     : '')
+                  + ' = ' + d.fichas_en_base + ' fichas en la base.'
+                  + '</p>';
+        }
+
+        if (datos.sin_importar && datos.sin_importar.length) {
+            html += '<p class="mc-vars__title" style="margin-bottom: 8px;">'
+                  + '<i class="fa fa-exclamation-triangle"></i>'
+                  + 'No se pudieron importar (el RUT no se pudo leer)'
+                  + '</p><ul>';
+            datos.sin_importar.forEach(function (p) {
+                html += '<li style="font-size: 0.83rem; color: var(--mc-ink);">'
+                      + p.nombre + ' <span class="mc-folio mc-folio--muted">'
+                      + p.rut + '</span></li>';
+            });
+            html += '</ul><p style="margin: 0; font-size: 0.82rem; color: var(--mc-muted);">'
+                  + 'Crea la ficha a mano desde '
+                  + '<a href="/intranet/refugio/asistentes/nuevo/">Nueva ficha</a>'
+                  + ' con el RUT correcto.</p>';
+        }
+
+        if (datos.repetidos && datos.repetidos.length) {
+            html += '<p class="mc-vars__title" style="margin: 12px 0 8px;">'
+                  + '<i class="fa fa-copy"></i>Una persona con dos filas</p><ul>';
+            datos.repetidos.forEach(function (p) {
+                html += '<li style="font-size: 0.83rem; color: var(--mc-ink);">'
+                      + '<span class="mc-folio mc-folio--muted">' + p.rut
+                      + '</span> ' + p.personas + '</li>';
+            });
+            html += '</ul>';
+        }
+
+        caja.innerHTML = html;
+        caja.style.display = 'block';
+    }
+
+    function actualizar() {
+        if (!botonActualizar || botonActualizar.classList.contains('is-busy')) {
+            return;
+        }
+        botonActualizar.classList.add('is-busy');
+        fetch('{% url 'refugio_actualizar' %}')
+            .then(function (r) { return r.json(); })
+            .then(function (datos) {
+                if (datos.error) {
+                    avisar(datos.error, 'failed');
+                } else if (datos.nuevas > 0) {
+                    avisar(datos.nuevas + ' nuevas inscritas', 'pending');
+                } else {
+                    avisar('Sin nuevas', 'sent');
+                }
+                detalle(datos);
+            })
+            .catch(function () {
+                avisar('No se pudo actualizar', 'failed');
+            })
+            .finally(function () {
+                botonActualizar.classList.remove('is-busy');
+            });
+    }
+
+    if (botonActualizar) {
+        botonActualizar.addEventListener('click', actualizar);
+    }
+
+    {% if refugio.en_vivo and refugio.fuente_inscripciones %}
+    // Solo con el refugio en vivo: es la pantalla donde entra gente ahora.
+    setInterval(actualizar, 60000);
+    {% endif %}
+
+    // ---- Editar los datos de la persona -------------------------------
+    //
+    // Abre los campos de la ficha para corregirlos en el momento.
+    var boton = document.getElementById('editar-persona');
+    var panel = boton ? boton.closest('.mc-panel') : null;
+    if (!boton || !panel) {
+        return;
+    }
+
+    var cuerpo = panel.querySelector('.mc-panel__body');
+    var facts = document.getElementById('datos-persona');
+    var editable = document.getElementById('editar-persona-campos');
+    var flag = document.getElementById('editar-persona-flag');
+    if (!facts || !editable) {
+        return;
+    }
+
+    function editando() {
+        return facts.style.display === 'none';
+    }
+
+    // Si el servidor dibujó los campos abiertos (porque hubo un error),
+    // el botón tiene que partir de ahi y no al revés.
+    if (editando()) {
+        boton.innerHTML = '<i class="fa fa-times"></i>Cancelar edición';
+    }
+
+    boton.addEventListener('click', function () {
+        if (editando()) {
+            facts.style.display = '';
+            editable.style.display = 'none';
+            if (flag) { flag.value = '0'; }
+            boton.innerHTML = '<i class="fa fa-pencil"></i>Editar datos de la persona';
+        } else {
+            facts.style.display = 'none';
+            editable.style.display = '';
+            if (flag) { flag.value = '1'; }
+            boton.innerHTML = '<i class="fa fa-times"></i>Cancelar edición';
+        }
+    });
+})();
+</script>
+
+{% endblock %}

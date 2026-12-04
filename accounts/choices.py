@@ -14,6 +14,7 @@ ORGANIZATION_TYPES = (
 
 ACCESS_SECTIONS = (
     ('ciudadespendientes', 'Ciudades Pendientes'),
+    ('refugio', 'Refugio Ciclista'),
     # ('intranet', 'Intranet CMS'),
 )
 

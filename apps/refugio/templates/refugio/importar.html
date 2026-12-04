@@ -1,0 +1,79 @@
+{% extends 'refugio/base_refugio.html' %}
+
+{% block title_icon %}fa-upload{% endblock %}
+{% block title %}Importar inscripciones{% endblock %}
+{% block subtitle %}Desde el link de Google Sheets o desde un archivo CSV.{% endblock %}
+{% block nav %}refugios{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--ghost mc-btn--sm" href="{% url 'refugio_refugio_list' %}">
+    <i class="fa fa-arrow-left"></i>Refugios
+</a>
+{% endblock %}
+
+{% block content_body %}
+
+{% if messages %}
+{% for message in messages %}
+{% include 'refugio/includes/alerta.html' with message=message %}
+{% endfor %}
+{% endif %}
+
+<div class="mc-panel" style="max-width: 720px; margin-bottom: 18px;">
+    <div class="mc-panel__body">
+        <form method="post">
+            {% csrf_token %}
+            {% if form.errors %}
+            <div class="mc-alert mc-alert--error">
+                <ul>
+                    {% for field, errors in form.errors.items %}
+                    {% for error in errors %}
+                    <li>{{ field }}: {{ error }}</li>
+                    {% endfor %}
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {% for field in form %}
+            <div class="mc-field">
+                <label for="{{ field.id_for_label }}" class="mc-label">
+                    {{ field.label }}
+                    {% if field.field.required %}<span style="color: var(--mc-err);">*</span>{% endif %}
+                </label>
+                {{ field }}
+                {% if field.help_text %}
+                <span class="mc-help">{{ field.help_text }}</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <div class="mc-registro__acciones">
+                <button type="submit" class="mc-btn mc-btn--primary">
+                    <i class="fa fa-upload"></i>Importar
+                </button>
+                <a class="mc-btn mc-btn--quiet" href="{% url 'refugio_refugio_list' %}">
+                    <i class="fa fa-times"></i>Cancelar
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if resultado %}
+<div class="mc-panel">
+    <div class="mc-panel__head">
+        <h2 class="mc-panel__title">
+            <i class="fa fa-list"></i>Resultado
+        </h2>
+        <span class="mc-panel__hint">
+            {% if form.dry_run.value %}simulación{% else %}importado{% endif %}
+        </span>
+    </div>
+    <div class="mc-panel__body">
+        <div class="mc-import__resumen">{{ resultado.resumen }}</div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

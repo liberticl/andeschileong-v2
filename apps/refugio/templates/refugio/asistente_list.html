@@ -1,0 +1,137 @@
+{% extends 'refugio/base_refugio.html' %}
+
+{% block title_icon %}fa-users{% endblock %}
+{% block title %}Asistentes{% endblock %}
+{% block subtitle %}Busca por folio, RUT o correo.{% endblock %}
+{% block nav %}asistentes{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--primary mc-btn--sm" href="{% url 'refugio_asistente_create' %}">
+    <i class="fa fa-plus"></i>Nueva ficha
+</a>
+{% endblock %}
+
+{% block content_body %}
+
+<div class="mc-panel mc-panel--flush">
+    <div class="mc-toolbar">
+        <form method="get" action="{% url 'refugio_asistente_list' %}"
+              class="mc-toolbar__search">
+            <i class="fa fa-search"></i>
+            <input type="text" name="q" value="{{ q }}"
+                   placeholder="Folio, RUT o correo"
+                   aria-label="Buscar asistentes"
+                   autocomplete="off">
+        </form>
+        <span class="mc-toolbar__count">
+            {% if q %}
+                {{ page_obj.paginator.count }} encontrado{{ page_obj.paginator.count|pluralize }}
+            {% else %}
+                {{ page_obj.paginator.count }} asistente{{ page_obj.paginator.count|pluralize }}
+            {% endif %}
+        </span>
+        {% if q %}
+        <a class="mc-btn mc-btn--quiet mc-btn--sm" href="{% url 'refugio_asistente_list' %}">
+            <i class="fa fa-times"></i>Limpiar
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="table-responsive">
+        <table class="mc-table mc-table--stack">
+            <thead>
+                <tr>
+                    <th style="padding-left: 22px;">Persona</th>
+                    <th>Correo</th>
+                    <th>Teléfono</th>
+                    <th>Bicicletas</th>
+                    <th>Estado</th>
+                    <th class="mc-table__actions" style="padding-right: 22px;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in page_obj %}
+                <tr>
+                    <td style="padding-left: 22px;">
+                        <div class="mc-table__main">{{ a.get_full_name }}</div>
+                        <div class="mc-table__sub mc-folio mc-folio--muted">{{ a.rut }}</div>
+                    </td>
+                    <td class="mc-table__sub">{{ a.email|default:"—" }}</td>
+                    <td class="mc-table__sub">
+                        {{ a.phone|default:"—" }}
+                        {% if a.telefono_dudoso %}
+                        <span class="mc-tag mc-tag--draft">por revisar</span>
+                        {% endif %}
+                    </td>
+                    <td class="mc-table__num">{{ a.bicicletas_count }}</td>
+                    <td>
+                        <span class="mc-status mc-status--{{ a.estado }}">
+                            <span class="mc-status__dot"></span>{{ a.etiqueta_estado }}
+                        </span>
+                    </td>
+                    <td class="mc-table__actions" style="padding-right: 22px;">
+                        <div class="mc-actions" style="justify-content: flex-end;">
+                            <a class="mc-btn mc-btn--ghost mc-btn--sm"
+                               href="{% url 'refugio_asistente_detail' a.pk %}">
+                                Ver ficha
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6">
+                        <div class="mc-empty">
+                            <i class="fa fa-users mc-empty__icon"></i>
+                            <p class="mc-empty__title">
+                                {% if q %}No hay nadie con esa búsqueda{% else %}Todavía no hay asistentes{% endif %}
+                            </p>
+                            <p class="mc-empty__text">
+                                {% if q %}
+                                Prueba con el RUT o con el correo de la persona.
+                                {% else %}
+                                Importa las inscripciones o crea la primera ficha.
+                                {% endif %}
+                            </p>
+                            {% if not q %}
+                            <a class="mc-btn mc-btn--primary" href="{% url 'refugio_importar' %}">
+                                <i class="fa fa-upload"></i>Importar inscripciones
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if page_obj.has_other_pages %}
+<nav class="mc-pagination">
+    {% if page_obj.has_previous %}
+    <a class="mc-pagination__link" rel="prev"
+       href="?page={{ page_obj.previous_page_number }}&amp;q={{ q }}">
+        <i class="fa fa-chevron-left"></i>
+    </a>
+    {% endif %}
+
+    {% for num in page_obj.paginator.page_range %}
+        {% if num == page_obj.number %}
+        <span class="mc-pagination__link mc-pagination__link--active">{{ num }}</span>
+        {% else %}
+        <a class="mc-pagination__link"
+           href="?page={{ num }}&amp;q={{ q }}">{{ num }}</a>
+        {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+    <a class="mc-pagination__link" rel="next"
+       href="?page={{ page_obj.next_page_number }}&amp;q={{ q }}">
+        <i class="fa fa-chevron-right"></i>
+    </a>
+    {% endif %}
+</nav>
+{% endif %}
+
+{% endblock %}

@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'ciudadespendientes',
     'accounts',
     'apps.mediciones',
+    'apps.refugio',
     'hugo_edit',
     'licitaciones',
     'emails',

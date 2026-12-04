@@ -41,7 +41,7 @@
                 </li>
                 <li><a class="nav-link" href="/recursos/">RECURSOS</a></li>
 
-                {% if user.is_authenticated and user.is_staff %}
+                {% if user.is_authenticated and user.is_staff or user.is_shelter %}
                 <li class="nav-item">
                 </li>
                 <li><a class="nav-link" href="/intranet/">INTRANET</a></li>

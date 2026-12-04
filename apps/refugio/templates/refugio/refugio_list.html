@@ -1,0 +1,94 @@
+{% extends 'refugio/base_refugio.html' %}
+
+{% block title_icon %}fa-building{% endblock %}
+{% block title %}Refugios{% endblock %}
+{% block subtitle %}Cada edición es un refugio: folio, capacidad y publicación.{% endblock %}
+{% block nav %}refugios{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--ghost mc-btn--sm" href="{% url 'refugio_importar' %}">
+    <i class="fa fa-upload"></i>Importar inscripciones
+</a>
+{% endblock %}
+
+{% block content_body %}
+
+<div class="mc-panel mc-panel--flush">
+    <div class="table-responsive">
+        <table class="mc-table mc-table--stack">
+            <thead>
+                <tr>
+                    <th style="padding-left: 22px;">Edición</th>
+                    <th>Folio</th>
+                    <th>Dentro</th>
+                    <th>Inscritos</th>
+                    <th>Cupos</th>
+                    <th>Publicación</th>
+                    <th class="mc-table__actions" style="padding-right: 22px;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in refugios %}
+                <tr>
+                    <td style="padding-left: 22px;">
+                        <div class="mc-table__main">
+                            {{ r.nombre }}
+                            {% if r.activo %}
+                            <span class="mc-tag">en curso</span>
+                            {% endif %}
+                        </div>
+                        <div class="mc-table__sub">{{ r.ciudad }}{% if r.direccion %} · {{ r.direccion }}{% endif %}</div>
+                    </td>
+                    <td>
+                        <div class="mc-folio mc-folio--muted">
+                            {{ r.prefijo_folio }}-{{ r.anio }}-{{ r.ultimo_folio|stringformat:"04d" }}
+                        </div>
+                        <div class="mc-table__sub">
+                            último folio emitido: {{ r.ultimo_folio }}
+                        </div>
+                    </td>
+                    <td class="mc-table__num">{{ r.presentes }}</td>
+                    <td class="mc-table__num">{{ r.inscritos }}</td>
+                    <td class="mc-table__num">{{ r.cupos_display }}</td>
+                    <td class="mc-table__sub">
+                        {% if r.publicar_en_vivo %}
+                        <span class="mc-status mc-status--present">
+                            <span class="mc-status__dot"></span>{{ r.get_modo_actualizacion_display }}
+                        </span>
+                        {% else %}
+                        <span class="mc-status mc-status--draft">
+                            <span class="mc-status__dot"></span>No se publica
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="mc-table__actions" style="padding-right: 22px;">
+                        <div class="mc-actions" style="justify-content: flex-end;">
+                            {% if request.user.is_superuser %}
+                            <a class="mc-btn mc-btn--ghost mc-btn--sm"
+                               href="{% url 'admin:refugio_refugio_change' r.pk %}">
+                                Editar
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7">
+                        <div class="mc-empty">
+                            <i class="fa fa-building mc-empty__icon"></i>
+                            <p class="mc-empty__title">No hay refugios</p>
+                            <p class="mc-empty__text">Crea la primera edición desde el admin.</p>
+                            <a class="mc-btn mc-btn--primary" href="{% url 'admin:refugio_refugio_add' %}">
+                                <i class="fa fa-plus"></i>Crear refugio
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,135 @@
+{% extends 'refugio/base_refugio.html' %}
+
+{% block title_icon %}fa-id-card{% endblock %}
+{% block title %}{{ asistente.get_full_name }}{% endblock %}
+{% block subtitle %}Ficha de la persona: sus bicicletas y su historial.{% endblock %}
+{% block nav %}asistentes{% endblock %}
+
+{% block head_actions %}
+<a class="mc-btn mc-btn--ghost mc-btn--sm" href="{% url 'refugio_asistente_list' %}">
+    <i class="fa fa-arrow-left"></i>Asistentes
+</a>
+{% endblock %}
+
+{% block content_body %}
+
+<!-- ============ Datos ============ -->
+<div class="mc-panel mc-panel--state mc-panel--state--{{ asistente.estado }}"
+     style="margin-bottom: 18px;">
+    <div class="mc-panel__body">
+        <div class="mc-persona">
+            <div class="mc-persona__main">
+                <p class="mc-persona__name">{{ asistente.get_full_name }}</p>
+                <div class="mc-persona__meta">
+                    <span class="mc-folio">{{ asistente.rut }}</span>
+                    <span>{{ asistente.email|default:"Sin correo" }}</span>
+                    <span>
+                        {{ asistente.phone|default:"Sin teléfono" }}
+                        {% if asistente.telefono_dudoso %}
+                        <span class="mc-tag mc-tag--draft">por revisar</span>
+                        {% endif %}
+                    </span>
+                </div>
+                <div class="mc-persona__meta" style="margin-top: 8px;">
+                    {% if asistente.has_stayed_before %}
+                    <span class="mc-tag">Ya alojó antes</span>
+                    {% endif %}
+                    {% if asistente.referral_source %}
+                    <span class="mc-tag mc-tag--draft">{{ asistente.referral_source }}</span>
+                    {% endif %}
+                    {% if asistente.ultima_edicion %}
+                    <span style="color: var(--mc-muted); font-size: 0.84rem;">
+                        última edición: {{ asistente.ultima_edicion.nombre }}
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="mc-persona__folio">
+                <span class="mc-status mc-status--{{ asistente.estado }}">
+                    <span class="mc-status__dot"></span>{{ asistente.etiqueta_estado }}
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ Bicicletas ============ -->
+<div class="mc-panel" style="margin-bottom: 18px;">
+    <div class="mc-panel__head">
+        <h2 class="mc-panel__title">
+            <i class="fa fa-bicycle"></i>Bicicletas
+        </h2>
+        <span class="mc-panel__hint">{{ bicicletas|length }}</span>
+    </div>
+    <div class="mc-panel__body">
+        {% if bicicletas %}
+        <ul class="mc-bici__lista">
+            {% for b in bicicletas %}
+            <li class="mc-bici__item">
+                <span>{{ b.descripcion }}</span>
+                {% if b.color %}
+                <span class="mc-bici__color">{{ b.color }}</span>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p style="margin: 0; font-size: 0.9rem; color: var(--mc-muted);">
+            No tiene bicicletas registradas.
+        </p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ============ Historial ============ -->
+<div class="mc-panel">
+    <div class="mc-panel__head">
+        <h2 class="mc-panel__title">
+            <i class="fa fa-history"></i>Historial
+        </h2>
+        <span class="mc-panel__hint">{{ registros|length }} registro{{ registros|length|pluralize }}</span>
+    </div>
+    <div class="mc-panel__body">
+        {% if registros %}
+        <ul class="mc-historial">
+            {% for r in registros %}
+            <li class="mc-historial__item">
+                <span class="mc-historial__anio">{{ r.refugio.anio }}</span>
+                <div class="mc-historial__main">
+                    {% if r.codigo %}
+                    <span class="mc-folio">{{ r.codigo }}</span>
+                    {% else %}
+                    <span class="mc-folio mc-folio--muted">Sin folio: aún no ha ingresado</span>
+                    {% endif %}
+                    <div class="mc-historial__meta">
+                        {% if r.hora_ingreso %}
+                            Ingreso {{ r.hora_ingreso|date:"d/m/Y H:i" }}
+                        {% else %}
+                            Inscrita el {{ r.fecha_inscripcion|date:"d/m/Y H:i" }}
+                        {% endif %}
+                        {% if r.hora_salida %}
+                            · Salida {{ r.hora_salida|date:"d/m/Y H:i" }}
+                            {% if r.duracion_texto %} ({{ r.duracion_texto }}){% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+                {% if r.bicicleta %}
+                <span style="font-size: 0.84rem; color: var(--mc-muted);">
+                    {{ r.bicicleta.descripcion_completa }}
+                </span>
+                {% endif %}
+                <span class="mc-status mc-status--{{ r.estado }}">
+                    <span class="mc-status__dot"></span>{{ r.etiqueta_estado }}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p style="margin: 0; font-size: 0.9rem; color: var(--mc-muted);">
+            Todavía no hay registros de esta persona.
+        </p>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

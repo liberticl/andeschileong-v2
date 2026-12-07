@@ -130,6 +130,77 @@ pendiente.
     </div>
 </div>
 
+<!-- ============ La hoja de inscripciones ============ -->
+<div class="mc-panel" style="margin-bottom: 34px;">
+    <div class="mc-panel__head">
+        <h2 class="mc-panel__title">
+            <i class="fa fa-file-spreadsheet"></i>La hoja de inscripciones
+        </h2>
+        <div class="mc-actions">
+            <a class="mc-btn mc-btn--ghost mc-btn--sm"
+               href="{% url 'refugio_actualizaciones' %}">
+                <i class="fa fa-clock-o"></i>Ver el historial
+            </a>
+        </div>
+    </div>
+    <div class="mc-panel__body">
+        {% with ultima=refugio.actualizaciones.first %}
+        <div class="mc-facts">
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Revisión</span>
+                <span class="mc-facts__val">
+                    {% if not refugio.publicar_en_vivo %}
+                        Apagada: la publicación en tiempo real está desactivada
+                    {% elif not refugio.intervalo_actualizacion %}
+                        Apagada: el intervalo está en cero
+                    {% else %}
+                        Se revisa sola cada {{ refugio.intervalo_actualizacion }} s
+                    {% endif %}
+                </span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Última</span>
+                <span class="mc-facts__val">
+                    {% if ultima %}
+                        {{ ultima.horario|date:"d/m H:i" }}
+                        {% if ultima.exito %}
+                            <span class="mc-status mc-status--sent">
+                                <span class="mc-status__dot"></span>{{ ultima.mensaje|default:"Sin novedades" }}
+                            </span>
+                        {% else %}
+                            <span class="mc-status mc-status--failed">
+                                <span class="mc-status__dot"></span>Falló
+                            </span>
+                        {% endif %}
+                    {% else %}
+                        Todavía no se ha revisado la hoja
+                    {% endif %}
+                </span>
+            </div>
+            <div class="mc-facts__row">
+                <span class="mc-facts__key">Fuente</span>
+                <span class="mc-facts__val">
+                    {% if refugio.url_inscripciones %}
+                        <span class="mc-url">{{ refugio.url_inscripciones }}</span>
+                    {% else %}
+                        No hay ninguna URL configurada
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+        {% if ultima and not ultima.exito %}
+        <div class="mc-alert mc-alert--error" style="margin-top: 16px;">
+            <span class="mc-alert__title">La última revisión falló</span>
+            {{ ultima.error|default:"Sin detalle del error." }}
+            <br>
+            Revisa la URL de la hoja y que la hoja esté compartida para que
+            se pueda leer.
+        </div>
+        {% endif %}
+        {% endwith %}
+    </div>
+</div>
+
 <!-- ============ Secciones ============ -->
 <h2 class="mc-panel__title" style="margin: 0 0 14px;">
     <i class="fa fa-layer-group"></i>La herramienta

@@ -21,11 +21,13 @@ Tres ideas ordenan el modelo:
 hora de ingreso y la de salida.
 """
 
+import time
+
 from django.db import models, transaction
 from django.db.models import Max
 from django.utils import timezone
 
-from .choices import ESTADO, MODO_ACTUALIZACION
+from .choices import ESTADO, GATILLO, MODO_ACTUALIZACION
 from .validators import (es_telefono_valido, motivo_telefono_invalido,
                          telefono_validator)
 
@@ -69,16 +71,30 @@ class Refugio(models.Model):
                   "se actualiza al registrar un ingreso.")
 
     # ---- Inscripciones ------------------------------------------------
-    fuente_inscripciones = models.CharField(
-        "Fuente de las inscripciones", max_length=500, blank=True,
+    url_inscripciones = models.CharField(
+        "URL de las inscripciones", max_length=500, blank=True,
         default='',
-        help_text="Link de la hoja de Google Sheets (o ruta a un CSV) de "
-                  "donde se leen las inscripciones. Es lo que se revisa cada "
-                  "minuto para ver si hay gente nueva.")
-    inscripciones_importadas = models.PositiveIntegerField(
-        "Inscripciones importadas", default=0,
-        help_text="Cuántas filas tenía la última importación. Sirve para "
-                  "saber si hay algo nuevo sin tener que importar todo.")
+        help_text="URL de la hoja de Google Sheets con las inscripciones (o "
+                  "ruta a un CSV). De aquí se lee el listado cada vez que se "
+                  "actualiza.")
+    intervalo_actualizacion = models.PositiveIntegerField(
+        "Intervalo de actualización (segundos)", default=60,
+        help_text="Cada cuántos segundos la tarea automática revisa la hoja "
+                  "de inscripciones. Solo se usa con la publicación en "
+                  "tiempo real activada. 0 desactiva la revisión automática.")
+    ultima_actualizacion_en = models.DateTimeField(
+        "Última revisión de inscripciones", null=True, blank=True,
+        help_text="Cuándo se revisó la hoja por última vez, sin importar si "
+                  "salió bien o mal.")
+    ultima_actualizacion_ok = models.BooleanField(
+        "La última revisión salió bien", default=True,
+        help_text="Si la última revisión pudo leer la hoja. Sirve para "
+                  "avisar de que algo se está rompiendo.")
+    filas_revisadas = models.PositiveIntegerField(
+        "Filas revisadas de la hoja", default=0,
+        help_text="Cuántas filas de la hoja se han revisado ya. La revisión "
+                  "parte de la fila siguiente, así que las fichas que ya "
+                  "existen no se vuelven a tocar.")
     rut_sin_leger = models.JSONField(
         "RUT que no se pudieron leer", default=list, blank=True,
         help_text="Personas cuya fila no se pudo importar porque su RUT no "
@@ -231,13 +247,26 @@ class Refugio(models.Model):
     @property
     def en_vivo(self):
         """
-        True si el refugio se esta operando ahora.
+        True si el refugio se está operando ahora.
 
-        Es lo que habilita la revision periodica de las inscripciones:
-        mientras el refugio no esta en vivo, no tiene sentido estar
-        preguntando cada minuto si se.inscribio alguien.
+        La bandera es la publicación en tiempo real: es lo que el staff
+        enciende cuando empieza la noche del refugio y lo que apaga
+        cuando termina. Es lo que habilita la revisión periódica de las
+        inscripciones: mientras el refugio no está en vivo, no tiene
+        sentido estar preguntando cada minuto si se inscribió alguien.
         """
-        return self.modo_actualizacion == 'minuto'
+        return self.publicar_en_vivo
+
+    @property
+    def revision_automatica(self):
+        """
+        True si la revisión automática de la hoja está corriendo.
+
+        Son las dos cosas a la vez: que el refugio esté en vivo (la
+        publicación en tiempo real encendida) y que el intervalo no esté
+        en cero (la revisión activada).
+        """
+        return bool(self.en_vivo and (self.intervalo_actualizacion or 0) > 0)
 
     @property
     def clase_estado(self):
@@ -252,6 +281,166 @@ class Refugio(models.Model):
         """Deja el contador en cero (lo usa el comando de importación)."""
         self.actualizado_en = None
         self.save(update_fields=['actualizado_en'])
+
+    # ---- Revisión de las inscripciones --------------------------------
+
+    @property
+    def tiene_url_inscripciones(self):
+        """
+        True si hay de dónde leer las inscripciones.
+
+        Sin URL no hay nada que revisar: la tarea periódica no tiene a quién
+        preguntar y el botón "Actualizar" no tiene sentido.
+        """
+        return bool((self.url_inscripciones or '').strip())
+
+    @property
+    def intervalo_actualizacion_texto(self):
+        """
+        El ritmo de la revisión, en palabras.
+
+        Para la pantalla: "cada 60 s" se lee mejor que "60", y
+        "desactivada" deja claro que la revisión automática no está corriendo.
+        """
+        if not self.intervalo_actualizacion:
+            return "desactivada"
+        return f"cada {self.intervalo_actualizacion} s"
+
+    def limpiar_bitacora(self, maximo=200):
+        """
+        Deja solo las últimas revisiones.
+
+        Con el refugio en vivo la revisión ocurre cada minuto: sin este
+        recorte la bitácora crece sin parar (mil y pico filas al día).
+        Lo que se necesita para detectar un problema son las últimas, no
+        el histórico completo.
+        """
+        sobrantes = list(self.actualizaciones.order_by('-horario')
+                         .values_list('pk', flat=True)[maximo:])
+        if sobrantes:
+            Actualizacion.objects.filter(pk__in=sobrantes).delete()
+
+    def actualizar(self, gatillo='manual'):
+        """
+        Revisa la hoja de inscripciones y deja anotado qué pasó.
+
+        La revisión en sí la hace `refresh.revisar_inscripciones`, que no
+        lanza excepciones: si algo sale mal, lo cuenta en `resultado.error`.
+        Acá se le pone la bitácora alrededor, para que cada intento quede
+        registrado y se pueda ver cuándo empezó a fallar.
+
+        El import de `refresh` va dentro del método a propósito: `refresh`
+        importa a `import_service`, que importa a los modelos. Importarlo
+        arriba cerraría el círculo.
+
+        Devuelve el `ResultadoRevision` de la revisión, con el atributo
+        `log` apuntando a la fila de `Actualizacion` recién escrita, para
+        que quien la llamó pueda mostrar el número de registro.
+        """
+        from .refresh import revisar_inscripciones
+
+        inicio = time.monotonic()
+        resultado = revisar_inscripciones(self)
+        duracion_ms = int((time.monotonic() - inicio) * 1000)
+
+        # El mensaje es el resumen legible y el error el texto crudo: se
+        # guardan por separado para que la bitácora pueda filtrar por
+        # error sin tener que leer el mensaje.
+        log = Actualizacion.objects.create(
+            refugio=self,
+            gatillo=gatillo,
+            exito=not resultado.error,
+            mensaje='' if resultado.error else resultado.resumen_corto(),
+            error=resultado.error,
+            filas=resultado.filas_en_la_hoja,
+            nuevas=resultado.nuevas,
+            duracion_ms=duracion_ms,
+            url=self.url_inscripciones or '',
+        )
+
+        # El refugio también guarda cómo le fue: así la pantalla puede
+        # avisar sin tener que buscar la última fila de la bitácora.
+        self.ultima_actualizacion_en = timezone.now()
+        self.ultima_actualizacion_ok = not resultado.error
+        self.save(update_fields=['ultima_actualizacion_en',
+                                 'ultima_actualizacion_ok'])
+
+        # La bitácora no crece sin parar: con el refugio en vivo la
+        # revisión es cada minuto.
+        self.limpiar_bitacora()
+
+        resultado.log = log
+        return resultado
+
+
+class Actualizacion(models.Model):
+    """
+    La bitácora de las revisiones de las inscripciones.
+
+    Cada intento de leer la hoja deja una fila: la automática (la que hace la
+    tarea de Celery) y la manual (la del botón). Sin esto, una revisión que
+    viene fallando hace un rato es indistinguible de una que nunca corrió.
+
+    Es de solo lectura: las filas las escribe el código, no una persona. Por
+    eso el admin no deja editarlas.
+    """
+
+    refugio = models.ForeignKey(
+        Refugio, on_delete=models.CASCADE, related_name="actualizaciones",
+        verbose_name="Refugio")
+    gatillo = models.CharField(
+        "Gatillo", max_length=10, choices=GATILLO, default='manual',
+        help_text="Qué pidió la revisión: la tarea automática o el botón.")
+    horario = models.DateTimeField(
+        "Horario", default=timezone.now, db_index=True,
+        help_text="Cuándo se ejecutó la revisión.")
+    exito = models.BooleanField(
+        "Salió bien", default=False,
+        help_text="Si la revisión pudo leer la hoja sin errores.")
+    mensaje = models.TextField(
+        "Mensaje", blank=True, default='',
+        help_text="El resumen legible de lo que pasó.")
+    error = models.TextField(
+        "Error", blank=True, default='',
+        help_text="El texto del error, si lo hubo.")
+    filas = models.PositiveIntegerField(
+        "Filas", default=0,
+        help_text="Cuántas filas tenía la hoja.")
+    nuevas = models.PositiveIntegerField(
+        "Nuevas", default=0,
+        help_text="Cuántas personas nuevas se importaron.")
+    duracion_ms = models.PositiveIntegerField(
+        "Duración (ms)", default=0,
+        help_text="Cuánto tarda la revisión, en milisegundos.")
+    url = models.CharField(
+        "URL", max_length=500, blank=True, default='',
+        help_text="La URL que se usó en esta revisión.")
+
+    class Meta:
+        verbose_name = "Actualización"
+        verbose_name_plural = "Actualizaciones"
+        ordering = ['-horario']
+
+    def __str__(self):
+        marca = "ok" if self.exito else "error"
+        return (f"{self.horario:%d/%m %H:%M} · "
+                f"{self.get_gatillo_display()} · {marca}")
+
+    @property
+    def duracion_texto(self):
+        """La duración, en palabras: milisegundos o segundos."""
+        if self.duracion_ms < 1000:
+            return f"{self.duracion_ms} ms"
+        return f"{self.duracion_ms / 1000:.1f} s"
+
+    @property
+    def resultado_texto(self):
+        """Lo que pasó, en una frase corta para la tabla."""
+        if not self.exito:
+            return "Error"
+        if self.nuevas:
+            return f"{self.nuevas} nuevas"
+        return "Sin novedades"
 
 
 class Asistente(models.Model):

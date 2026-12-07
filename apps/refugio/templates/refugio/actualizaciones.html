@@ -1,0 +1,161 @@
+{% extends 'refugio/base_refugio.html' %}
+
+{% comment %}
+La bitácora de las revisiones de la hoja de inscripciones.
+
+Cada intento queda anotado: la automática (la que hace la tarea de Celery)
+y la manual (la del botón). Sirve para dos cosas: ver que la revisión
+está corriendo, y detectar cuándo empezó a fallar.
+{% endcomment %}
+
+{% block title_icon %}fa-sync{% endblock %}
+{% block title %}Actualizaciones{% endblock %}
+{% block subtitle %}
+    {% if refugio %}Cada revisión de la hoja de inscripciones de {{ refugio.nombre }}{% else %}Sin refugio configurado{% endif %}
+{% endblock %}
+{% block nav %}actualizaciones{% endblock %}
+
+{% block head_actions %}
+<form method="post" action="{% url 'refugio_actualizar' %}">
+    {% csrf_token %}
+    <button type="submit" class="mc-btn mc-btn--primary mc-btn--sm">
+        <i class="fa fa-refresh"></i>Revisar ahora
+    </button>
+</form>
+{% endblock %}
+
+{% block nav_bar %}
+{{ block.super }}
+<nav class="mc-nav" aria-label="Filtros de la bitácora">
+    <a class="mc-nav__link {% if not estado %}mc-nav__link--active{% endif %}"
+       href="?estado=">Todas</a>
+    <a class="mc-nav__link {% if estado == 'errores' %}mc-nav__link--active{% endif %}"
+       href="?estado=errores">Solo errores</a>
+</nav>
+{% endblock %}
+
+{% block content_body %}
+
+{% if messages %}
+{% for message in messages %}
+{% include 'refugio/includes/alerta.html' with message=message %}
+{% endfor %}
+{% endif %}
+
+<div class="mc-panel mc-panel--flush">
+    <div class="mc-toolbar">
+        <span class="mc-toolbar__count">
+            {{ page_obj.paginator.count }} revisi{{ page_obj.paginator.count|pluralize:"ón,ones" }}
+        </span>        {% if refugio %}
+        <span class="mc-toolbar__count">
+            {% if refugio.intervalo_actualizacion %}
+                Revisión automática cada {{ refugio.intervalo_actualizacion }} s
+            {% else %}
+                Revisión automática desactivada
+            {% endif %}
+        </span>
+        {% endif %}
+    </div>
+
+    <div class="table-responsive">
+        <table class="mc-table mc-table--stack">
+            <thead>
+                <tr>
+                    <th style="padding-left: 22px;">Cuándo</th>
+                    <th>Gatillo</th>
+                    <th>Resultado</th>
+                    <th class="mc-table__num">Filas</th>
+                    <th class="mc-table__num">Nuevas</th>
+                    <th class="mc-table__num">Duración</th>
+                    <th>Detalle</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in page_obj %}
+                <tr>
+                    <td style="padding-left: 22px; white-space: nowrap;">
+                        <div class="mc-table__main">{{ a.horario|date:"d/m/Y H:i:s" }}</div>
+                    </td>
+                    <td>
+                        {% if a.gatillo == 'periodico' %}
+                        <span class="mc-tag">periódica</span>
+                        {% else %}
+                        <span class="mc-tag mc-tag--draft">manual</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if a.exito %}
+                        <span class="mc-status mc-status--sent">
+                            <span class="mc-status__dot"></span>{{ a.resultado_texto }}
+                        </span>
+                        {% else %}
+                        <span class="mc-status mc-status--failed">
+                            <span class="mc-status__dot"></span>Error
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="mc-table__num">{{ a.filas }}</td>
+                    <td class="mc-table__num">{{ a.nuevas }}</td>
+                    <td class="mc-table__num">{{ a.duracion_texto }}</td>
+                    <td>
+                        {% if a.exito %}
+                        <div class="mc-table__sub">{{ a.mensaje }}</div>
+                        {% else %}
+                        <div class="mc-table__sub" style="color: var(--mc-err);">{{ a.error }}</div>
+                        <div class="mc-table__sub mc-folio mc-folio--muted">{{ a.url }}</div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7">
+                        <div class="mc-empty">
+                            <i class="fa fa-sync mc-empty__icon"></i>
+                            <p class="mc-empty__title">Todavía no hay revisiones</p>
+                            <p class="mc-empty__text">
+                                Cuando se revise la hoja de inscripciones, cada intento
+                                queda anotado acá.
+                            </p>
+                            <form method="post" action="{% url 'refugio_actualizar' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="mc-btn mc-btn--primary">
+                                    <i class="fa fa-refresh"></i>Revisar ahora
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if page_obj.has_other_pages %}
+<nav class="mc-pagination">
+    {% if page_obj.has_previous %}
+    <a class="mc-pagination__link" rel="prev"
+       href="?page={{ page_obj.previous_page_number }}&amp;estado={{ estado }}">
+        <i class="fa fa-chevron-left"></i>
+    </a>
+    {% endif %}
+
+    {% for num in page_obj.paginator.page_range %}
+        {% if num == page_obj.number %}
+        <span class="mc-pagination__link mc-pagination__link--active">{{ num }}</span>
+        {% else %}
+        <a class="mc-pagination__link"
+           href="?page={{ num }}&amp;estado={{ estado }}">{{ num }}</a>
+        {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+    <a class="mc-pagination__link" rel="next"
+       href="?page={{ page_obj.next_page_number }}&amp;estado={{ estado }}">
+        <i class="fa fa-chevron-right"></i>
+    </a>
+    {% endif %}
+</nav>
+{% endif %}
+
+{% endblock %}

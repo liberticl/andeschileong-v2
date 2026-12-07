@@ -61,6 +61,7 @@ class ResultadoImportacion:
         self.ruts_dudosos = []
         self.ruts_duplicados = []
         self.emails_en_conflicto = []
+        self.filas_omitidas = []
         self.correos_conservados = 0
         self.fichas_en_base = 0
 
@@ -110,6 +111,12 @@ class ResultadoImportacion:
             lineas.append(f"  {len(self.ruts_duplicados)} RUT repetidos:")
             for valor, nombres in self.ruts_duplicados:
                 lineas.append(f"    {valor} → {' / '.join(nombres)}")
+        if self.filas_omitidas:
+            lineas.append(
+                f"  {len(self.filas_omitidas)} filas saltadas (la ficha ya "
+                "existía y no se toca):")
+            for nombre, valor, motivo in self.filas_omitidas:
+                lineas.append(f"    {nombre:<40} {valor} ({motivo})")
         if self.emails_en_conflicto:
             lineas.append(
                 f"  {len(self.emails_en_conflicto)} correos ya usados por "
@@ -377,12 +384,29 @@ def _preparar_fila(fila, resultado):
 
 
 def importar_inscripciones(fuente, refugio=None, refugio_id=None, anio=None,
-                           dry_run=False):
+                           dry_run=False, filas=None, solo_nuevas=False,
+                           marcar_revisadas=True):
     """
     Importa las inscripciones de un CSV de Google Sheets o de un archivo.
 
     Idempotente: los asistentes se emparejan por RUT, de modo que
     volver a correr el comando actualiza en vez de duplicar.
+
+    Hay dos modos de trabajo, que son los que usa cada parte del sistema:
+
+    1. **Importación completa** (`solo_nuevas=False`): procesa toda la
+       hoja y, si una persona ya está en la base, le actualiza los datos
+       (el correo se queda con la edición más reciente). Es lo que hace
+       el staff cuando carga la hoja de una edición.
+
+    2. **Solo las filas nuevas** (`solo_nuevas=True`): procesa únicamente
+       las filas que todavía no se habían revisado y **no toca** las fichas
+       que ya existen. Es lo que hace la revisión automática: lo que ya está
+       cargado no se vuelve a escribir, así que una corrección de la
+       persona (un teléfono, un correo) no se pisa sola.
+
+    `filas` permite pasarle las filas ya leídas (la revisión las lee una
+    sola vez y no quiere bajar la hoja dos veces).
 
     Devuelve un `ResultadoImportacion` con el detalle.
     """
@@ -392,7 +416,8 @@ def importar_inscripciones(fuente, refugio=None, refugio_id=None, anio=None,
     resultado = ResultadoImportacion()
     resultado.refugio = refugio
 
-    filas = leer_csv(fuente)
+    if filas is None:
+        filas = leer_csv(fuente)
     resultado.leidas = len(filas)
 
     # Los RUT repetidos dentro del mismo archivo: el segundo pisa al
@@ -415,6 +440,34 @@ def importar_inscripciones(fuente, refugio=None, refugio_id=None, anio=None,
         if datos:
             preparados.append(datos)
 
+    if solo_nuevas:
+        # Lo que ya está cargado en ESTA edición no se toca.
+        #
+        # El corte es por registro, no por ficha: una persona que vino en
+        # 2023 y se reinscribió en 2026 tiene ficha vieja, pero su
+        # inscripción de 2026 hay que crearla igual. Lo que se salta es la
+        # persona que ya tiene un registro en este refugio (la misma fila
+        # repetida en la hoja, por ejemplo).
+        #
+        # Y como la revisión parte de la fila siguiente a la última
+        # revisada, las filas viejas ni siquiera se leen: una corrección
+        # que hizo el volunteer en recepción (un teléfono, un correo) no
+        # la pisa la hoja.
+        ya_registrados = set(Registro.objects.filter(
+            refugio=refugio,
+            asistente__rut__in=[d['rut'] for d in preparados]
+        ).values_list('asistente__rut', flat=True))
+        solo_nuevas_filas = []
+        for datos in preparados:
+            if datos['rut'] in ya_registrados:
+                resultado.omitidos += 1
+                resultado.filas_omitidas.append(
+                    (datos['nombre'], datos['rut'],
+                     'ya tenía registro en esta edición'))
+                continue
+            solo_nuevas_filas.append(datos)
+        preparados = solo_nuevas_filas
+
     if dry_run:
         existentes = set(Asistente.objects.filter(
             rut__in=[d['rut'] for d in preparados]).values_list('rut', flat=True))
@@ -434,11 +487,12 @@ def importar_inscripciones(fuente, refugio=None, refugio_id=None, anio=None,
     with transaction.atomic():
         _importar_preparados(preparados, refugio, resultado)
 
-    # 3) Queda anotada la fuente y cuántas filas se importaron: es lo
-    #    que permite después revisar el formulario cada minuto y saber si
-    #    hay gente nueva sin importar todo de nuevo.
-    from .refresh import registrar_fuente
-    registrar_fuente(refugio, str(fuente), len(filas))
+    # 3) Queda anotada la fuente y hasta qué fila se llegó: es lo que
+    #    permite después revisar el formulario y saber qué filas son las
+    #    nuevas, sin volver a escribir las que ya están cargadas.
+    if marcar_revisadas:
+        from .refresh import registrar_fuente
+        registrar_fuente(refugio, str(fuente), len(filas))
 
     # 4) Cuántas fichas quedaron en total, para que el resumen cierre.
     resultado.fichas_en_base = Asistente.objects.count()

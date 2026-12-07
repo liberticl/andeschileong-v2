@@ -2,7 +2,7 @@
 Importa las inscripciones del Refugio Ciclista.
 
     python manage.py importar_inscripciones <url|archivo.csv>
-        [--refugio ID] [--anio N] [--dry-run]
+        [--refugio ID] [--anio N] [--dry-run] [--todo]
 
 La fuente puede ser el link de la hoja de Google Sheets o un CSV local. El
 comando es idempotente: los asistentes se emparejan por RUT, así que
@@ -12,6 +12,11 @@ Conviene importar las ediciones en orden cronológico (2023, 2024, 2025,
 2026). El correo de cada persona se actualiza con la edición más reciente,
 no con el último archivo importado, así que el orden no altera el
 resultado.
+
+`--todo` reprocesa la hoja entera: se vuelve a leer todas las filas y se
+actualizan las fichas que ya existen. Sin esa opción, la importación
+parte de la fila siguiente a la última revisada y no toca lo que ya está
+cargado (que es lo que hace la revisión automática).
 """
 
 from django.core.management.base import BaseCommand, CommandError
@@ -38,6 +43,10 @@ class Command(BaseCommand):
         parser.add_argument(
             '--dry-run', action='store_true',
             help='Cuenta qué haría la importación sin escribir nada.')
+        parser.add_argument(
+            '--todo', action='store_true',
+            help='Reprocesa la hoja entera, incluidas las filas ya '
+                 'revisadas (y actualiza las fichas que ya existen).')
 
     def handle(self, *args, **options):
         fuente = options['fuente']
@@ -47,9 +56,14 @@ class Command(BaseCommand):
         except Exception as exc:  # noqa: BLE001
             raise CommandError(f"No se pudo resolver el refugio: {exc}")
 
+        # Sin `--todo` solo se procesan las filas que faltan: las que ya
+        # se revisaron no se vuelven a escribir.
+        solo_nuevas = not options['todo']
+
         try:
             resultado = importar_inscripciones(
-                fuente, refugio=refugio, dry_run=options['dry_run'])
+                fuente, refugio=refugio, dry_run=options['dry_run'],
+                solo_nuevas=solo_nuevas)
         except FileNotFoundError:
             raise CommandError(f"No se encontró el archivo: {fuente}")
         except Exception as exc:  # noqa: BLE001

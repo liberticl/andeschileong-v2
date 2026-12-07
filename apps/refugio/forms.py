@@ -19,6 +19,30 @@ from .validators import (es_telefono_dudoso, es_telefono_valido,
                          motivo_telefono_invalido, normalizar_telefono)
 
 
+def _estilo_campos(formulario):
+    """
+    Le pone a los campos la clase del sistema visual (`mc-input`).
+
+    Sin esto, los inputs salen con el tamaño y el relleno del navegador:
+    son los campos chicos de las capturas, con la letra menuda. El módulo
+    usa el sistema compartido, así que los campos tienen que llevar su
+    clase.
+
+    Los botones de radio y las casillas quedan aparte: tienen su propio
+    estilo (`.mc-bici__opciones` y `.mc-check`).
+    """
+    for campo in formulario.fields.values():
+        widget = campo.widget
+        if isinstance(widget, (forms.CheckboxInput,
+                               forms.CheckboxSelectMultiple,
+                               forms.RadioSelect)):
+            continue
+        clases = widget.attrs.get('class', '').split()
+        if 'mc-input' not in clases:
+            clases.append('mc-input')
+        widget.attrs['class'] = ' '.join(clases).strip()
+
+
 class TelefonoField(forms.CharField):
     """
     Campo de teléfono que normaliza a E.164.
@@ -88,6 +112,7 @@ class AsistenteForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        _estilo_campos(self)
         # Al dar de alta una persona, el teléfono viene prellenado con el
         # prefijo de Chile: la persona solo tiene que escribir el número.
         if not self.instance.pk and not self.initial.get('phone'):
@@ -168,9 +193,35 @@ class BicicletaForm(forms.ModelForm):
         # tres datos son obligatorios.
         self.requerida = kwargs.pop('requerida', False)
         super().__init__(*args, **kwargs)
+        _estilo_campos(self)
         if self.requerida:
             for campo in self.fields.values():
                 campo.required = True
+
+
+class BicicletaRadio(forms.RadioSelect):
+    """
+    El radio de las bicicletas, con los datos de cada una.
+
+    La pantalla de ingreso muestra la bicicleta elegida en el mismo
+    formato que los datos de la persona (marca, modelo, color). Para
+    eso el navegador necesita tener esos datos, y viajan en los
+    atributos `data-*` de cada opción.
+    """
+
+    # Los datos los pone el formulario, que es quien sabe qué
+    # bicicletas tiene la persona.
+    datos_bicicletas = None
+
+    def create_option(self, name, value, label, selected, index,
+                      subindex=None, attrs=None):
+        opcion = super().create_option(name, value, label, selected, index,
+                                       subindex=subindex, attrs=attrs)
+        datos = (self.datos_bicicletas or {}).get(value, {})
+        opcion['attrs']['data-marca'] = datos.get('marca', '')
+        opcion['attrs']['data-modelo'] = datos.get('modelo', '')
+        opcion['attrs']['data-color'] = datos.get('color', '')
+        return opcion
 
 
 class RegistroForm(forms.Form):
@@ -188,7 +239,7 @@ class RegistroForm(forms.Form):
     bicicleta = forms.ChoiceField(
         label='Bicicleta',
         choices=[],
-        widget=forms.RadioSelect,
+        widget=BicicletaRadio,
         help_text='Elige una de las que ya tiene o escribe una nueva.',
         error_messages={
             'required': 'Falta elegir la bicicleta de la persona.',
@@ -198,13 +249,35 @@ class RegistroForm(forms.Form):
         asistente = kwargs.pop('asistente', None)
         super().__init__(*args, **kwargs)
         opciones = []
+        # Los datos de cada bicicleta viajan con la opción: el panel de
+        # la bicicleta elegida se arma en el navegador.
+        datos = {}
         if asistente is not None:
-            opciones = [
-                (str(b.pk), b.descripcion_completa or f"Bicicleta {b.pk}")
-                for b in asistente.bicicletas.all()
-            ]
+            for b in asistente.bicicletas.all():
+                opciones.append(
+                    (str(b.pk), b.descripcion_completa or f"Bicicleta {b.pk}"))
+                datos[str(b.pk)] = {
+                    'marca': b.marca,
+                    'modelo': b.modelo,
+                    'color': b.color,
+                }
         opciones.append((self.OPCION_NUEVA, 'Otra bicicleta (escribir)'))
+        datos[self.OPCION_NUEVA] = {'marca': '', 'modelo': '', 'color': ''}
         self.fields['bicicleta'].choices = opciones
+        self.fields['bicicleta'].widget.datos_bicicletas = datos
+
+        # Se preselecciona cuando no hay nada que decidir: si la persona
+        # tiene una sola bicicleta, esa es; si no tiene ninguna, la que
+        # hay que escribir. Con dos o más, no se preselecciona ninguna:
+        # la elección es del volunteer y el registro se guarda mal si se
+        # deja la primera de adorno.
+        if not self.is_bound:
+            if len(opciones) == 1:
+                # Solo la opción de escribir una nueva.
+                self.initial['bicicleta'] = self.OPCION_NUEVA
+            elif len(opciones) == 2:
+                # Una sola bicicleta: esa es.
+                self.initial['bicicleta'] = opciones[0][0]
 
 
 class SalidaForm(forms.Form):
@@ -216,6 +289,10 @@ class SalidaForm(forms.Form):
         help_text='El folio que se entregó al ingresar. Ej: REF-2026-0042.',
         widget=forms.TextInput(attrs={'placeholder': 'REF-2026-0042',
                                       'autocomplete': 'off'}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _estilo_campos(self)
 
 
 class ImportarForm(forms.Form):
@@ -241,9 +318,18 @@ class ImportarForm(forms.Form):
         required=False,
         initial=True,
         help_text='Cuenta qué haría la importación sin tocar la base.')
+    todo = forms.BooleanField(
+        label='Reprocesar toda la hoja',
+        required=False,
+        initial=False,
+        help_text='Sin esto solo se importan las filas que faltan: las '
+                  'que ya se revisaron no se vuelven a escribir. Con esto '
+                  'se lee la hoja entera y se actualizan las fichas que '
+                  'ya existen.')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        _estilo_campos(self)
         # El refugio por defecto es el activo más reciente.
         if not self.initial.get('refugio'):
             activo = Refugio.objects.filter(activo=True).order_by('-anio').first()

@@ -9,13 +9,14 @@ from django.contrib import admin, messages
 from django.shortcuts import redirect
 from django.urls import reverse
 
-from .models import Asistente, Bicicleta, Registro, Refugio
+from .models import Actualizacion, Asistente, Bicicleta, Registro, Refugio
 
 
 @admin.register(Refugio)
 class RefugioAdmin(admin.ModelAdmin):
     list_display = ('nombre', 'anio', 'activo', 'prefijo_folio',
-                    'ultimo_folio', 'cupos', 'modo_actualizacion')
+                    'ultimo_folio', 'cupos', 'modo_actualizacion',
+                    'intervalo_actualizacion')
     list_filter = ('activo', 'anio', 'modo_actualizacion')
     search_fields = ('nombre', 'ciudad')
     fieldsets = (
@@ -30,6 +31,25 @@ class RefugioAdmin(admin.ModelAdmin):
                            'solo al registrar un ingreso; si se edita a mano, '
                            'hay que ajustarlo en consecuencia.',
         }),
+        ('Inscripciones', {
+            'fields': ('url_inscripciones', 'intervalo_actualizacion',
+                       'ultima_actualizacion_en', 'ultima_actualizacion_ok',
+                       'filas_revisadas', 'rut_sin_leger',
+                       'rut_repetidos'),
+            'description': 'La URL es la hoja de Google Sheets con el '
+                           'formulario de inscripción: de ahí se lee el '
+                           'listado. Tiene que estar compartida ("cualquier '
+                           'persona con el link"), si no la revisión falla. '
+                           'El intervalo es cada cuántos SEGUNDOS la tarea '
+                           'automática revisa esa hoja (0 la desactiva). '
+                           'Solo se usa con la PUBLICACIÓN EN TIEMPO REAL '
+                           'encendida: esa es la bandera de que el refugio '
+                           'se está operando. "Filas revisadas" es hasta '
+                           'qué fila de la hoja se llegó: la revisión '
+                           'parte de la siguiente y no toca las fichas '
+                           'que ya existen. Cada revisión queda anotada '
+                           'en la bitácora, con su hora y su resultado.',
+        }),
         ('Publicación en tiempo real', {
             'fields': ('publicar_en_vivo', 'modo_actualizacion',
                        'actualizado_en', 'mostrar_totales_inscritos',
@@ -41,6 +61,26 @@ class RefugioAdmin(admin.ModelAdmin):
                            'no se publica ninguna cifra.',
         }),
     )
+
+
+@admin.register(Actualizacion)
+class ActualizacionAdmin(admin.ModelAdmin):
+    """La bitácora de las revisiones: solo se lee, no se edita."""
+
+    list_display = ('horario', 'gatillo', 'exito', 'resultado_texto',
+                    'filas', 'nuevas', 'duracion_texto', 'mensaje')
+    list_filter = ('exito', 'gatillo')
+    search_fields = ('mensaje', 'error', 'url')
+    readonly_fields = ('refugio', 'gatillo', 'horario', 'exito', 'mensaje',
+                       'error', 'filas', 'nuevas', 'duracion_ms', 'url')
+    date_hierarchy = 'horario'
+    list_per_page = 50
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Asistente)

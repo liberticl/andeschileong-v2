@@ -57,6 +57,17 @@ MODO_ACTUALIZACION = [
     ('oculto', 'Oculto (sin cifras)'),
 ]
 
+# Qué disparó una revisión de las inscripciones.
+#
+# La revisión periódica la pide el servidor (la tarea de Celery); la manual
+# la pide el staff, con el botón. En la bitácora queda anotado cuál fue,
+# porque no es lo mismo: una revisión automática que falla cada minuto es un
+# problema distinto de una importación a mano que salió mal.
+GATILLO = [
+    ('periodico', 'Periódica (tarea automática)'),
+    ('manual', 'Manual (botón)'),
+]
+
 # Estado de una persona dentro del refugio. Es la lectura que necesita el
 # volunteer: está dentro, se fue, o nunca llegó.
 ESTADO = [

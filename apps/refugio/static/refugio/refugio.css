@@ -11,7 +11,262 @@
      .mc-panel--state   borde izquierdo de color según el estado
      .mc-status--*      los cuatro estados de una persona en el refugio
      .mc-refugio-*      helpers del módulo
+
+   Y una capa propia: "la consola de noche", la escala tipográfica del
+   módulo (ver más abajo). La intranet no se toca: acá se sube el tamaño
+   de la letra solo para el refugio, que es la única pantalla que se usa
+   de noche, de pie y con la fila de gente esperando.
    ========================================================================== */
+
+/* ==========================================================================
+   LA CONSOLA DE NOCHE
+
+   El refugio se opera de noche: una persona sola, de pie, con sueño, y
+   una fila esperando afuera. Por eso la letra es más grande que en el
+   resto de la intranet, el gris de los textos secundarios se oscurece
+   (a la luz de una puerta, el gris claro se pierde) y los botones y
+   campos crecen para que se puedan pulsar con las manos frías.
+
+   Todo lo que hay acá va scopingado en `.mc-page--refugio`: el sistema
+   visual compartido (intranet.css) no se modifica, y el resto de la
+   intranet sigue con su escala.
+
+   La escala:
+     2,1rem  título de la página
+     1,2rem  títulos de panel
+     1,05rem valores de los campos, contenido principal
+     1,02rem texto corriente (tablas, fichas, avisos)
+     0,94rem texto secundario
+     0,86rem lo mínimo: etiquetas y encabezados de tabla
+   ========================================================================== */
+
+.mc-page--refugio {
+    /* Contraste: el gris del sistema (#6b6b6b) da 5,3:1 sobre blanco.
+       Acá se oscurece a 7:1, que es lo que se sigue leyendo con luz
+       de emergencia. */
+    --mc-ink: #2b2b2b;
+    --mc-ink-soft: #4a4a4a;
+    --mc-muted: #5c5c5c;
+    --mc-hairline: #dcdcdc;
+}
+
+/* Encabezado de la página */
+
+.mc-page--refugio .mc-title {
+    font-size: 2.1rem;
+}
+
+.mc-page--refugio .mc-subtitle {
+    font-size: 1.05rem;
+}
+
+/* Navegación del módulo */
+
+.mc-page--refugio .mc-nav__link {
+    font-size: 1.02rem;
+    padding: 12px 18px;
+}
+
+.mc-page--refugio .mc-nav__link .fa {
+    font-size: 0.95rem;
+}
+
+/* Paneles */
+
+.mc-page--refugio .mc-panel__title {
+    font-size: 1.2rem;
+}
+
+.mc-page--refugio .mc-panel__hint {
+    font-size: 0.95rem;
+}
+
+.mc-page--refugio .mc-panel__head {
+    padding: 18px 22px;
+}
+
+.mc-page--refugio .mc-panel__body {
+    padding: 24px 22px;
+}
+
+/* Botones: 48 px de alto, que es el mínimo que se acierta sin mirar */
+
+.mc-page--refugio .mc-btn {
+    font-size: 1.02rem;
+    padding: 14px 22px;
+    min-height: 48px;
+}
+
+.mc-page--refugio .mc-btn--sm {
+    font-size: 0.95rem;
+    padding: 10px 16px;
+    min-height: 42px;
+}
+
+/* Campos */
+
+.mc-page--refugio .mc-label {
+    font-size: 0.95rem;
+}
+
+.mc-page--refugio .mc-help {
+    font-size: 0.88rem;
+}
+
+.mc-page--refugio .mc-input,
+.mc-page--refugio .mc-select,
+.mc-page--refugio .mc-textarea {
+    font-size: 1.05rem;
+    padding: 13px 14px;
+    min-height: 48px;
+}
+
+.mc-page--refugio .mc-textarea {
+    min-height: 0;
+}
+
+/* Las casillas también crecen: de noche, una casilla de 13 px es
+   casi invisible. */
+
+.mc-page--refugio input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--mc-blue);
+}
+
+/* Avisos */
+
+.mc-page--refugio .mc-alert {
+    font-size: 1rem;
+    padding: 14px 18px;
+}
+
+/* Distintivo de estado: el punto crece con la letra, y siempre va
+   acompañado de la palabra (el color solo no dice nada de noche). */
+
+.mc-page--refugio .mc-status {
+    font-size: 0.95rem;
+}
+
+.mc-page--refugio .mc-status__dot {
+    width: 10px;
+    height: 10px;
+    flex-basis: 10px;
+}
+
+/* Cifras */
+
+.mc-page--refugio .mc-figure {
+    font-size: 2.5rem;
+}
+
+.mc-page--refugio .mc-figure__label {
+    font-size: 0.9rem;
+}
+
+/* Tablas */
+
+.mc-page--refugio .mc-table {
+    font-size: 1rem;
+}
+
+.mc-page--refugio .mc-table th {
+    font-size: 0.85rem;
+    padding: 13px 16px;
+}
+
+.mc-page--refugio .mc-table td {
+    padding: 15px 16px;
+}
+
+.mc-page--refugio .mc-table__sub {
+    font-size: 0.9rem;
+}
+
+/* Etiquetas */
+
+.mc-page--refugio .mc-tag {
+    font-size: 0.85rem;
+    padding: 3px 9px;
+}
+
+/* Barra de herramientas de los listados */
+
+.mc-page--refugio .mc-toolbar__search input {
+    font-size: 1.02rem;
+    padding: 12px 12px 12px 36px;
+}
+
+.mc-page--refugio .mc-toolbar__count {
+    font-size: 0.95rem;
+}
+
+/* Ficha de datos de una persona */
+
+.mc-page--refugio .mc-facts {
+    padding: 16px 18px;
+}
+
+.mc-page--refugio .mc-facts__row {
+    font-size: 1.12rem;
+    padding: 9px 0;
+    line-height: 1.45;
+}
+
+.mc-page--refugio .mc-facts__key {
+    flex-basis: 38%;
+    font-weight: 600;
+}
+
+/* Pila de trabajo y accesos */
+
+.mc-page--refugio .mc-queue__label {
+    font-size: 1rem;
+}
+
+.mc-page--refugio .mc-queue__hint {
+    font-size: 0.92rem;
+}
+
+.mc-page--refugio .mc-queue__count {
+    font-size: 2.4rem;
+}
+
+.mc-page--refugio .mc-section__name {
+    font-size: 1.18rem;
+}
+
+.mc-page--refugio .mc-section__hint {
+    font-size: 0.95rem;
+}
+
+.mc-page--refugio .mc-section__meta {
+    font-size: 0.9rem;
+}
+
+/* Estado vacío */
+
+.mc-page--refugio .mc-empty__title {
+    font-size: 1.15rem;
+}
+
+.mc-page--refugio .mc-empty__text {
+    font-size: 1rem;
+}
+
+/* Paginación */
+
+.mc-page--refugio .mc-pagination__link {
+    min-width: 40px;
+    height: 40px;
+    font-size: 0.98rem;
+}
+
+/* Títulos de bloque (mc-vars__title) */
+
+.mc-page--refugio .mc-vars__title {
+    font-size: 0.95rem;
+}
 
 /* ---------- El folio ---------- */
 /* El folio es lo que el voluntario dice por radio ("¿tiene el 42?"). Va
@@ -20,7 +275,7 @@
 
 .mc-folio {
     font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-    font-size: 0.92rem;
+    font-size: 1.15rem;
     font-weight: 600;
     letter-spacing: 0.04em;
     color: var(--mc-ink);
@@ -28,7 +283,7 @@
 }
 
 .mc-folio--lg {
-    font-size: 1.15rem;
+    font-size: 1.5rem;
     letter-spacing: 0.06em;
 }
 
@@ -82,14 +337,14 @@
 
 .mc-persona__name {
     font-family: 'Urbanist', sans-serif;
-    font-size: 1.2rem;
+    font-size: 1.35rem;
     font-weight: 700;
     color: var(--mc-ink);
     margin: 0 0 4px;
 }
 
 .mc-persona__meta {
-    font-size: 0.88rem;
+    font-size: 0.95rem;
     color: var(--mc-muted);
     display: flex;
     flex-wrap: wrap;
@@ -125,7 +380,7 @@
 
 .mc-error {
     display: block;
-    font-size: 0.82rem;
+    font-size: 0.92rem;
     color: var(--mc-err);
     margin-top: 5px;
     line-height: 1.4;
@@ -150,9 +405,9 @@
 .mc-bici__opciones label {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: 9px 0;
-    font-size: 0.92rem;
+    gap: 12px;
+    padding: 12px 0;
+    font-size: 1rem;
     color: var(--mc-ink);
     cursor: pointer;
 }
@@ -163,10 +418,10 @@
 }
 
 .mc-bici__opciones input[type="radio"] {
-    width: 17px;
-    height: 17px;
-    margin: 2px 0 0;
-    flex: 0 0 17px;
+    width: 22px;
+    height: 22px;
+    margin: 1px 0 0;
+    flex: 0 0 22px;
     accent-color: var(--mc-blue);
 }
 
@@ -197,7 +452,7 @@
     border: 1px solid var(--mc-blue-line);
     border-radius: var(--mc-radius-sm);
     background: var(--mc-blue-wash);
-    padding: 14px 18px;
+    padding: 18px 22px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -206,7 +461,7 @@
 }
 
 .mc-registro__folio-label {
-    font-size: 0.83rem;
+    font-size: 0.95rem;
     font-weight: 600;
     color: var(--mc-blue-deep);
     display: inline-flex;
@@ -215,7 +470,7 @@
 }
 
 .mc-registro__folio-label .fa {
-    font-size: 0.9rem;
+    font-size: 1rem;
 }
 
 /* Aviso de que la persona ya tiene un ingreso abierto. */
@@ -224,7 +479,7 @@
     border: 1px solid #bfe0cd;
     border-radius: var(--mc-radius-sm);
     background: var(--mc-ok-wash);
-    padding: 14px 18px;
+    padding: 16px 20px;
 }
 
 /* ---------- Selector de bicicleta ---------- */
@@ -244,9 +499,9 @@
 }
 
 .mc-bici__item {
-    padding: 10px 0;
+    padding: 12px 0;
     border-bottom: 1px solid var(--mc-hairline);
-    font-size: 0.9rem;
+    font-size: 1rem;
     color: var(--mc-ink);
     display: flex;
     justify-content: space-between;
@@ -259,7 +514,7 @@
 }
 
 .mc-bici__color {
-    font-size: 0.82rem;
+    font-size: 0.9rem;
     color: var(--mc-muted);
 }
 
@@ -287,10 +542,10 @@
 }
 
 .mc-historial__anio {
-    flex: 0 0 56px;
+    flex: 0 0 62px;
     font-family: 'Urbanist', sans-serif;
     font-weight: 700;
-    font-size: 0.95rem;
+    font-size: 1.05rem;
     color: var(--mc-blue);
 }
 
@@ -300,7 +555,7 @@
 }
 
 .mc-historial__meta {
-    font-size: 0.82rem;
+    font-size: 0.9rem;
     color: var(--mc-muted);
     margin-top: 2px;
 }
@@ -308,6 +563,24 @@
 /* ---------- Tarjeta pública en /recursos/ ---------- */
 /* A diferencia de las otras tarjetas de esa página, esta no lleva imagen:
    un estado en vivo se ilustra con su propio número. */
+
+/* El encabezado de la página pública del refugio (se mira de noche,
+   desde el teléfono, para saber si hay espacio). */
+
+.mc-vivo__titulo {
+    font-size: 1.6rem;
+    font-weight: 700;
+    text-align: center;
+    /* Fuera de la tarjeta no están los tokens del módulo: el color va
+       escrito, para que no dependa del orden de las reglas. */
+    color: #2b2b2b;
+}
+
+.mc-vivo__lugar {
+    text-align: center;
+    color: #5c5c5c;
+    font-size: 1.05rem;
+}
 
 /* La tarjeta vive en la página pública, que no carga el CSS de la
    intranet. Por eso define los tokens que usa: así se ve igual en los dos
@@ -346,7 +619,7 @@
 .mc-vivo__numero {
     font-family: 'Urbanist', sans-serif;
     font-weight: 300;
-    font-size: 3.4rem;
+    font-size: 3.8rem;
     line-height: 1;
     color: var(--mc-blue);
     letter-spacing: -0.02em;
@@ -355,9 +628,9 @@
 }
 
 .mc-vivo__etiqueta {
-    font-size: 0.8rem;
+    font-size: 0.92rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--mc-muted);
     text-align: center;
@@ -374,8 +647,8 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 0.9rem;
-    padding: 5px 0;
+    font-size: 1.08rem;
+    padding: 7px 0;
     color: var(--mc-muted);
 }
 
@@ -386,8 +659,8 @@
 
 .mc-vivo__pie {
     border-top: 1px solid var(--mc-hairline);
-    padding: 10px 1.5rem;
-    font-size: 0.78rem;
+    padding: 12px 1.5rem;
+    font-size: 0.88rem;
     color: var(--mc-muted);
     background: #fafbfc;
     text-align: center;
@@ -418,18 +691,78 @@
     border: 1px solid var(--mc-hairline);
     border-radius: var(--mc-radius-sm);
     background: #fafbfc;
-    padding: 14px 18px;
+    padding: 16px 20px;
     font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-    font-size: 0.82rem;
-    line-height: 1.7;
+    font-size: 0.92rem;
+    line-height: 1.75;
     color: var(--mc-ink-soft);
     white-space: pre-wrap;
     overflow-x: auto;
 }
 
+/* El link de la hoja: es largo y con la barra de direcciones no cabe.
+   Se muestra en monoespaciada más chica y partido donde haga falta. */
+
+.mc-url {
+    font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 0.95rem;
+    color: var(--mc-muted);
+    word-break: break-all;
+    line-height: 1.5;
+}
+
+/* ---------- El detalle de la revisión ---------- */
+/* El panel "Cómo cuadran las cuentas" lo arma el JavaScript de la
+   pantalla de ingreso. Las clases de acá son para que no tenga que
+   inventar estilos en línea (y para que la letra sea la misma que en
+   el resto del módulo). */
+
+.mc-refresco__linea {
+    margin: 0 0 10px;
+    font-size: 0.94rem;
+    color: var(--mc-muted);
+}
+
+.mc-refresco__cuenta {
+    margin: 0 0 14px;
+    font-size: 1rem;
+    color: var(--mc-ink);
+}
+
+.mc-refresco__item {
+    font-size: 0.94rem;
+    color: var(--mc-ink);
+    margin-bottom: 4px;
+}
+
+.mc-refresco__nota {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--mc-muted);
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 640px) {
+    /* La intranet achica el título y las cifras en pantallas angostas.
+       Acá no: la letra grande es el punto, y en el teléfono se lee
+       todavía mejor. */
+    .mc-page--refugio .mc-title {
+        font-size: 1.8rem;
+    }
+
+    .mc-page--refugio .mc-figure {
+        font-size: 2.1rem;
+    }
+
+    .mc-page--refugio .mc-panel__body {
+        padding: 18px 16px;
+    }
+
+    .mc-page--refugio .mc-panel__head {
+        padding: 16px;
+    }
+
     .mc-persona {
         gap: 12px;
     }
@@ -449,7 +782,7 @@
     }
 
     .mc-vivo__numero {
-        font-size: 2.6rem;
+        font-size: 3rem;
     }
 
     .mc-historial__anio {

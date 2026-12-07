@@ -247,7 +247,8 @@ Los listados incluyen:
 | `SyncLog` | licitaciones | Logs de sincronización con API de Mercado Público |
 | `SenderAccount` | emails | Cuentas Gmail para envío (email, display_name, daily_limit, is_active) |
 | `EmailLog` | emails | Logs de correos enviados: destinatario, asunto, message_body (HTML con |safe), batch_id, estado (pending/sent/failed), error, sent_by, sent_at |
-| `Refugio` | apps.refugio | Una edición del evento (2026, 2025...). Configura el folio (prefijo/ancho/correlativo), los cupos (`cupos=0` se publica como infinito) y la publicación en tiempo real (`publicar_en_vivo`, `modo_actualizacion`) |
+| `Refugio` | apps.refugio | Una edición del evento (2026, 2025...). Configura el folio (prefijo/ancho/correlativo), los cupos (`cupos=0` se publica como infinito), la publicación en tiempo real (`publicar_en_vivo` = la bandera de "en vivo"; `modo_actualizacion`), la `url_inscripciones` (link de la hoja de Google Sheets), el `intervalo_actualizacion` (segundos entre revisiones; 0 la desactiva; solo con `publicar_en_vivo` encendida) y `filas_revisadas` (el cursor: hasta qué fila de la hoja se llegó) |
+| `Actualizacion` | apps.refugio | Bitácora de las revisiones de la hoja de inscripción: `gatillo` (periodico/manual), `horario`, `exito`, `mensaje`, `error`, `filas`, `nuevas`, `duracion_ms`, `url`. Solo lectura; `Refugio.limpiar_bitacora()` deja las últimas 200 |
 | `Asistente` | apps.refugio | La persona inscrita. **Clave única global: el RUT** (`rut`, unique, formato `NNNNNNNN-D`). El correo es único pero puede cambiar entre ediciones. `telefono` acepta vacío (E.164 con validador); `telefono_dudoso` marca los que no se pudieron normalizar |
 | `Account.is_shelter` | accounts | Acceso de refugio: la persona entra a la intranet **solo** para trabajar en el Refugio Ciclista. El resto de la intranet exige `is_staff`, así que queda fuera |
 | `Bicicleta` | apps.refugio | La bicicleta de un asistente (1 → N): marca, modelo, color. Si la bici se vende o se presta, el nuevo dueño registra una bicicleta **nueva**; no se reasigna el dueño |
@@ -416,7 +417,9 @@ ENV="prod"
 | `/intranet/refugio/asistentes/<pk>/` | `AsistenteDetailView` | apps.refugio | Ficha: datos, bicicletas e historial por edición |
 | `/intranet/refugio/refugios/` | `RefugioListView` | apps.refugio | Ediciones del refugio (folio, cupos, publicación) |
 | `/intranet/refugio/importar/` | `ImportarView` | apps.refugio | Importar inscripciones desde la intranet (mismo servicio que el comando) |
-| `/intranet/refugio/actualizar/` | `ActualizarInscripcionesView` | apps.refugio | Revisa el formulario de inscripción y trae lo nuevo. JSON. Lo usan el botón "Actualizar" y la revisión cada minuto |
+| `/intranet/refugio/actualizar/` | `ActualizarInscripcionesView` | apps.refugio | Fuerza la revisión de la hoja de inscripciones (gatillo manual). Devuelve JSON al navegador (el botón "Revisar hoja") y redirige con un mensaje a un POST normal |
+| `/intranet/refugio/estado-actualizacion/` | `EstadoActualizacionView` | apps.refugio | JSON con el estado de la última revisión (sin bajar la hoja). Es lo que consulta la pantalla de ingreso |
+| `/intranet/refugio/actualizaciones/` | `ActualizacionListView` | apps.refugio | Bitácora de las revisiones: cuándo, gatillo, resultado, filas, nuevas, duración. Filtro "solo errores" |
 | `/recursos/refugio/` | `estado_publico_html` | apps.refugio | **Público**: estado del refugio en cifras agregadas. Sin login |
 | `/recursos/refugio/estado/` | `estado_publico` | apps.refugio | **Público**: JSON del estado. Solo agregados, ningún dato personal. `Cache-Control: no-store` |
 
@@ -556,17 +559,22 @@ docker-compose exec web bash -c "<comando>"  # Ejecutar bash en el contenedor
 | `apps/mediciones/migrations/0008_trafficcount_side_a_name_trafficcount_side_b_name.py` | Nombres de referencia `side_a_name`/`side_b_name` |
 | `recursos/mediciones/templates/mediciones/contador.html` | Aplicación de detección YOLO26n + ONNX (fingerprint, reverse geocoding, sync). Línea A/B: `signedDistance` footPoint ±12px, `A->B` −1→+1; overlay con etiquetas de lado A/B + nombres de referencia configurables (⚙️, van en eventos/CSV/`side_names`); sync envía `line` + `direction_counts` + `side_names` (pending dir en `traffic_pending_dir`, se descarta si la línea cambió) |
 | `apps/mediciones/templates/mediciones/contador_externo.html` | Contador externo: tabs URL/archivo local (archivo local via `URL.createObjectURL`, HLS `.m3u8` con hls.js CDN + fallback nativo Safari y `destroy()` en `stopCurrentSource()`, `<video crossorigin="anonymous">` + logs CORS, hint MP4/WEBM/HLS/MJPEG sin `watch?v=` — usar `yt-dlp -g`). Misma lógica A/B + etiquetas de lado + sync direccional que `contador.html` |
-| `apps/refugio/models.py` | Refugio (edición + folio + publicación), Asistente (clave: RUT), Bicicleta (1→N), Registro (ingreso/salida). `Refugio.generar_folios(n)` asigna n folios en una transacción; el correlativo es **global**, no por edición |
+| `apps/refugio/models.py` | Refugio (edición + folio + publicación + URL e intervalo de revisión), Asistente (clave: RUT), Bicicleta (1→N), Registro (ingreso/salida), **Actualizacion** (bitácora de las revisiones). `Refugio.generar_folios(n)` asigna n folios en una transacción; el correlativo es **global**, no por edición |
+| `apps/refugio/migrations/` | Las migraciones del refugio. **OJO:** la regla `*migrations/` del `.gitignore` las deja fuera del repo, así que hay que agregarlas a mano: `git add -f apps/refugio/migrations/*.py` |
 | `apps/refugio/templates/refugio/includes/campo.html` | Un campo con su error al lado. El error nombra el campo y el campo queda marcado (`.mc-field--error`) |
 | `apps/refugio/validators.py` | `telefono_validator` (E.164) + `normalizar_telefono()` + `es_telefono_valido()` + `motivo_telefono_invalido()` + `es_telefono_dudoso()`. El móvil chileno sin el prefijo 9 (9 dígitos) se normaliza a `+56`. **Acepta números de cualquier país**: lo que se exige es la forma E.164, no que sean chilenos |
-| `apps/refugio/refresh.py` | `revisar_inscripciones()`: baja el CSV, compara las filas con las importadas y solo importa si hay algo nuevo. **Solo se usa con el refugio en vivo** (`Refugio.en_vivo`, o sea `modo_actualizacion == 'minuto'`) |
+| `apps/refugio/refresh.py` | `revisar_inscripciones()`: baja el CSV y procesa **solo las filas que faltan** (parte de `filas_revisadas`), sin tocar las fichas que ya tienen registro en esta edición. **Solo se usa con el refugio en vivo** (`Refugio.en_vivo` = `publicar_en_vivo`) |
+| `apps/refugio/tasks.py` | `actualizar_inscripciones_task()` (Celery, nombre `refugio.actualizar_inscripciones`): revisa la hoja con gatillo `periodico`. Se salta si no hay refugio, si no está en vivo, si no hay URL, si el intervalo es 0 o si la última revisión fue hace poco |
+| `apps/refugio/schedule.py` | `RitmoRefugio()`: el ritmo de Celery Beat, leído del modelo en cada disparo (`Refugio.intervalo_actualizacion`). Importable desde `settings.py` sin romper el arranque (los modelos se importan dentro de la función) |
 | `apps/refugio/search.py` | `filtro_rut()` y `buscar_asistente()`. La búsqueda tolera cualquier forma del RUT: "17095128-K", "17095128", "17.095.128-k", "186043758" (verificador al final) e incluso un verificador equivocado (busca por el cuerpo) |
 | `apps/refugio/import_service.py` | Lógica de importación compartida por el comando y el admin. Normaliza RUT/teléfono/marca/modelo; **el correo se actualiza con la edición más reciente, no con el último archivo**; los importados nacen con `hora_ingreso = None` y **sin folio** |
 | `apps/refugio/choices.py` | `COLUMNAS` tiene los encabezados **tal como están en la hoja de Google**, no como los muestra la app. Si se renombran, la importación deja de encontrar la columna |
 | `apps/refugio/management/commands/importar_inscripciones.py` | `manage.py importar_inscripciones <url\|archivo.csv> [--refugio ID] [--anio N] [--dry-run]`. Acepta el link de Google Sheets (endpoint `gviz`) o un CSV local. Idempotente por RUT |
-| `apps/refugio/static/refugio/refugio.css` | CSS del módulo: `.mc-folio` (monoespaciada), `.mc-panel--state`, estados `--present/--left/--registered/--new`, `.mc-vivo` (tarjeta pública). **No toca `intranet.css`** |
+| `apps/refugio/management/commands/actualizar_inscripciones.py` | `manage.py actualizar_inscripciones [--refugio ID]`. Revisa la hoja desde la consola y muestra el resultado (equivale al botón "Revisar ahora" y a la tarea periódica) |
+| `apps/refugio/static/refugio/refugio.css` | CSS del módulo: `.mc-folio` (monoespaciada), `.mc-panel--state`, estados `--present/--left/--registered/--new`, `.mc-vivo` (tarjeta pública) y la sección "LA CONSOLA DE NOCHE" (escala tipográfica propia del módulo, scopingada en `.mc-page--refugio`). **No toca `intranet.css`** |
 | `apps/refugio/static/refugio/refugio.js` | Refresco de 60 s de la tarjeta pública. Solo lo público: la consola funciona sin JS a propósito |
-| `apps/refugio/templates/refugio/base_refugio.html` | Base del módulo (extiende `intranet_base.html`) + navegación `.mc-nav` de 4 entradas |
+| `apps/refugio/templates/refugio/base_refugio.html` | Base del módulo (extiende `intranet_base.html`) + navegación `.mc-nav` de 5 entradas. Agrega la clase `mc-page--refugio`, que es la que activa la escala tipográfica de la consola de noche |
+| `apps/refugio/templates/refugio/actualizaciones.html` | La bitácora de las revisiones de la hoja: cuándo, gatillo, resultado, filas, nuevas, duración. Con filtro "solo errores" y botón "Revisar ahora" |
 | `hugo_edit/models.py` | Activity, Noticia, Estudio (genera .md y trigger rebuild Hugo via Celery) |
 | `hugo_edit/tasks.py` | Tarea Celery `rebuild_hugo()` — ejecuta `hugo --minify` asincrónicamente |
 | `hugo_edit/templatetags/split_tags.py` | Filtro personalizado `{% split "," %}` para separar tags en badges |
@@ -681,9 +689,29 @@ ahora hay uno solo.
 | `mc-status--present/left/inscrito/new` | Los cuatro estados de una persona en el refugio (el punto de color ya existía) |
 | `mc-registro__grupo/__acciones/__folio` | La pantalla de campo: grupos, acciones y el folio que se asignará |
 | `mc-vivo` | La tarjeta pública de ocupación en `/recursos/` (define sus propios tokens, porque esa página no carga `intranet.css`) |
+| `mc-page--refugio` | La clase que activa la escala de la consola de noche (la letra más grande). Va en el contenedor de la página, no en un elemento suelto |
+| `mc-refresco__linea/__cuenta/__item/__nota` | El panel "Cómo cuadran las cuentas", que arma el JavaScript de la pantalla de ingreso |
 
 La clave de estado es la de `choices.ESTADO`: `presente`, `retirada`,
 `inscrito`, `nuevo`. El CSS debe usar esos nombres, no otros.
+
+### La pantalla de ingreso: una sola lectura
+
+Los datos de la persona se muestran **una sola vez**: en la tarjeta de
+arriba (RUT, correo, teléfono, cómo se enteró). El panel "Persona" de abajo
+solo tiene los campos editables, que aparecen al pedir la edición (o
+solos, si hay un error). Repetir los datos en los dos lados era ruido: el
+volunteer leía lo mismo dos veces.
+
+La bicicleta elegida se muestra **en el mismo formato que la persona**
+(marca, modelo y color en una ficha `.mc-facts`), para que el volunteer
+compare sin cambiar de lectura. Los datos de cada opción viajan en los
+atributos `data-marca`, `data-modelo` y `data-color` del radio (los pone
+`BicicletaRadio`, en `forms.py`), y el JavaScript arma la ficha.
+
+La bicicleta se preselecciona cuando no hay nada que decidir: una sola
+bicicleta → esa; ninguna → "otra bicicleta (escribir)". Con dos o más no se
+preselecciona ninguna: la elección es del volunteer.
 
 ### El folio
 
@@ -870,20 +898,110 @@ vuelva a importar.
 
 ### La revisión de las inscripciones
 
-La pantalla de ingreso revisa el formulario de inscripción **cada minuto**,
-pero solo si el refugio está en vivo: `Refugio.en_vivo` (o sea,
-`modo_actualizacion == 'minuto'`). Si el refugio no se está operando ahora,
-no tiene sentido estar preguntando.
+La revisión la hace el **servidor**, no el navegador: la baja el modelo
+(`Refugio.actualizar()`), que la deja anotada en la bitácora
+(`Actualizacion`). La pantalla de ingreso ya no baja la hoja: solo
+pregunta cómo va, que es barato (`/intranet/refugio/estado-actualizacion/`).
 
-El botón "Actualizar" hace lo mismo a mano.
+El ritmo lo marca el modelo: `Refugio.intervalo_actualizacion` (en
+segundos, 60 por omisión, 0 desactiva la revisión automática). Celery Beat
+lo lee en cada disparo (`apps/refugio/schedule.py`, la clase `RitmoRefugio`),
+así que cambiarlo en el admin surte efecto en el siguiente disparo, sin
+reiniciar nada.
+
+**El intervalo solo vale con la publicación en tiempo real encendida.**
+`Refugio.en_vivo` es exactamente eso (`publicar_en_vivo`): es la bandera que
+el staff enciende cuando empieza la noche del refugio. Con la bandera
+apagada no se revisa nada: ni la tarea ni el ritmo (el beat pregunta cada
+minuto y la tarea se sale sin hacer nada). El botón "Revisar ahora" sí
+funciona siempre: es una acción explícita del staff.
 
 La revisión es barata cuando no hay nada nuevo: baja el CSV, cuenta las filas
-y compara con `Refugio.inscripciones_importadas`. Si no grew, no importa nada
+y compara con `Refugio.filas_revisadas`. Si no grew, no importa nada
 (1 s contra los 6 s de una importación completa).
 
-`Refugio.fuente_inscripciones` es el link de la hoja (o la ruta del CSV). Lo
-deja anotado la propia importación, así que el comando de management también
-lo guarda.
+`Refugio.url_inscripciones` es el link de la hoja de Google Sheets (o la ruta
+del CSV). Lo deja anotado la propia importación, así que el comando de
+management también lo guarda. **OJO:** el campo se llama `url_inscripciones`
+(antes `fuente_inscripciones`, renombrado en la migración 0009 con
+`RenameField`, sin perder los datos).
+
+### El cursor de filas: lo que ya se revisó no se vuelve a escribir
+
+`Refugio.filas_revisadas` (antes `inscripciones_importadas`, renombrado en
+la migración 0010) es **hasta qué fila de la hoja se llegó**. La revisión
+parte de la fila siguiente:
+
+- las filas viejas no se leen, así que **las fichas que ya existen no se
+  actualizan**: si el volunteer corrigió un teléfono en recepción, la hoja
+  no lo pisa;
+- el corte es por **registro de esta edición**, no por ficha: alguien que
+  vino en 2023 y se reinscribió en 2026 tiene ficha vieja, pero su
+  inscripción de 2026 hay que crearla igual. Lo que se salta es la persona
+  que ya tiene un registro en este refugio.
+
+Si la hoja se acorta (alguien borró filas), la revisión avisa y no procesa
+nada: reprocesar podría volver a escribir fichas que ya están. Para
+rehacerlo a mano está la pantalla de importación, con la casilla
+**"Reprocesar toda la hoja"** (y el comando, con `--todo`).
+
+`importar_inscripciones()` tiene los tres parámetros que lo controlan:
+`filas` (las filas ya leídas, para no bajar la hoja dos veces),
+`solo_nuevas` (no tocar lo que ya tiene registro en esta edición) y
+`marcar_revisadas` (si se mueve el cursor).
+
+### La bitácora de las revisiones
+
+Cada intento de revisar la hoja deja una fila en `Actualizacion`: el
+gatillo (`periodico` o `manual`), la hora, si salió bien, el mensaje, el
+error, cuántas filas tenía la hoja, cuántas personas nuevas se importaron y
+cuánto tardó. Sin esto, una revisión que viene fallando hace rato es
+indistinguible de una que nunca corrió.
+
+- `/intranet/refugio/actualizaciones/` la muestra (con filtro "solo errores").
+- La portada del módulo muestra la última revisión y avisa si falló.
+- El admin la deja en solo lectura.
+
+La bitácora **no crece sin parar**: `Refugio.limpiar_bitacora()` deja las
+últimas 200 revisiones de cada edición (con el refugio en vivo se anota una
+por minuto).
+
+Los dos gatillos:
+
+| | Quién lo pide | Cómo se marca |
+|---|---|---|
+| `periodico` | la tarea de Celery (`refugio.actualizar_inscripciones`) | automático, cada `intervalo_actualizacion` segundos |
+| `manual` | el botón "Revisar hoja" / "Revisar ahora" | a mano, en el momento |
+
+El comando `python manage.py actualizar_inscripciones` hace lo mismo desde
+la consola (para probar la URL antes de dejar que corra sola).
+
+### La consola de noche
+
+El módulo del refugio tiene **su propia escala tipográfica**, más grande que
+la del resto de la intranet: se usa de noche, de pie, con la fila de gente
+esperando. Vive en `apps/refugio/static/refugio/refugio.css`, en la sección
+"LA CONSOLA DE NOCHE", y va scopingada en `.mc-page--refugio` (la clase que
+agrega `base_refugio.html`): **`intranet.css` no se toca**.
+
+| Qué | Tamaño |
+|---|---|
+| Título de la página | 2,1 rem |
+| Títulos de panel | 1,2 rem |
+| Valores de los campos | 1,05 rem |
+| Texto corriente | 1,02 rem |
+| Dato de una ficha (`.mc-facts__row`) | 1,12 rem |
+| Texto secundario | 0,94 rem |
+| Lo mínimo (etiquetas) | 0,86 rem |
+
+Además: el gris de los textos secundarios se oscurece (`--mc-muted: #5c5c5c`,
+7:1 sobre blanco en vez de 5,3:1), los botones y campos miden 48 px de alto
+por ombre, y las casillas y radios crecen.
+
+**Los campos de los formularios necesitan la clase `mc-input`**: sin ella
+salen con el tamaño del navegador (chicos y con la letra menuda). La pone
+`_estilo_campos()` en `apps/refugio/forms.py`, que se llama en el `__init__`
+de cada formulario del módulo.
 
 ### Quién ve qué
 

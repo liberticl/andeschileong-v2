@@ -22,4 +22,8 @@ urlpatterns = [
          name='refugio_importar'),
     path('actualizar/', views.ActualizarInscripcionesView.as_view(),
          name='refugio_actualizar'),
+    path('estado-actualizacion/', views.EstadoActualizacionView.as_view(),
+         name='refugio_estado_actualizacion'),
+    path('actualizaciones/', views.ActualizacionListView.as_view(),
+         name='refugio_actualizaciones'),
 ]

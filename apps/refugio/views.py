@@ -20,8 +20,8 @@ from accounts.views import ShelterMixin, SuperuserMixin
 from .forms import (AsistenteForm, BicicletaForm, ImportarForm,
                     RegistroForm)
 from .import_service import importar_inscripciones
-from .models import Asistente, Bicicleta, Registro, Refugio
-from .refresh import revisar_inscripciones
+from .models import (Actualizacion, Asistente, Bicicleta, Registro,
+                     Refugio)
 from .search import buscar_asistente, filtro_folio, filtro_rut
 
 
@@ -379,8 +379,14 @@ class ActualizarInscripcionesView(ShelterMixin, View):
     """
     Revisa el formulario de inscripción y trae lo que haya nuevo.
 
-    Se llama a mano (el botón "Actualizar") y también cada minuto desde la
-    pantalla de registro, mientras el refugio está en vivo.
+    La revisión la hace el modelo (`Refugio.actualizar`), que además deja
+    anotada la ejecución en la bitácora. El gatillo queda distinguido:
+    desde esta pantalla es manual; la tarea periódica la llama por su
+    cuenta.
+
+    La respuesta es distinta según quién pregunta: el JavaScript de la
+    pantalla de ingreso pide JSON, y un botón de navegador (el del
+    listado de actualizaciones) recibe una redirección con el mensaje.
     """
 
     def get(self, request):
@@ -388,8 +394,10 @@ class ActualizarInscripcionesView(ShelterMixin, View):
         if refugio is None:
             return JsonResponse({'error': 'No hay ningún refugio.'}, status=400)
 
-        resultado = revisar_inscripciones(refugio)
-        return JsonResponse({
+        resultado = refugio.actualizar(gatillo='manual')
+        log = getattr(resultado, 'log', None)
+
+        datos = {
             'ok': not resultado.error,
             'error': resultado.error,
             'nuevas': resultado.nuevas,
@@ -406,10 +414,107 @@ class ActualizarInscripcionesView(ShelterMixin, View):
                 {'rut': valor, 'personas': ', '.join(nombres)}
                 for valor, nombres in resultado.repetidos
             ],
-        })
+            # Qué la dejó en marcha y cuánto tarda: sirve para ver si la
+            # revisión se está fallando o tardando más de lo debido.
+            'gatillo': 'manual',
+            'horario': resultado.log.horario.isoformat() if log else None,
+            'duracion_ms': log.duracion_ms if log else 0,
+            'log_id': log.pk if log else None,
+        }
+
+        if _es_json(request):
+            return JsonResponse(datos)
+
+        # Un botón de navegador: no hay a dónde volver con un JSON, así
+        # que se avisa con un mensaje y se vuelve al listado.
+        if resultado.error:
+            messages.error(request, resultado.error)
+        else:
+            messages.success(request, resultado.resumen_corto())
+        return redirect('refugio_actualizaciones')
 
     def post(self, request):
         return self.get(request)
+
+
+def _es_json(request):
+    """True si quien pregunta espera un JSON (y no una página)."""
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return True
+    accept = request.headers.get('Accept', '')
+    return 'application/json' in accept
+
+
+class EstadoActualizacionView(ShelterMixin, View):
+    """
+    El estado de la última revisión, sin bajar la hoja.
+
+    La pantalla de ingreso lo consulta cada tanto para mostrar cómo va.
+    Preguntar el estado es barato: leer la hoja, no.
+    """
+
+    def get(self, request):
+        refugio = refugio_actual()
+        if refugio is None:
+            return JsonResponse({
+                'hay_registro': False,
+                'mensaje': 'No hay ningún refugio.',
+            })
+
+        log = refugio.actualizaciones.first()
+        if log is None:
+            return JsonResponse({
+                'hay_registro': False,
+                'exito': False,
+                'mensaje': 'Todavía no se ha revisado la hoja.',
+                'error': '',
+                'nuevas': 0,
+                'filas': 0,
+                'horario': None,
+                'gatillo': '',
+                'duracion_ms': 0,
+            })
+
+        return JsonResponse({
+            'hay_registro': True,
+            'exito': log.exito,
+            'mensaje': log.mensaje,
+            'error': log.error,
+            'nuevas': log.nuevas,
+            'filas': log.filas,
+            'horario': log.horario.isoformat(),
+            'gatillo': log.gatillo,
+            'duracion_ms': log.duracion_ms,
+        })
+
+
+class ActualizacionListView(ShelterMixin, ListView):
+    """
+    La bitácora de las revisiones.
+
+    Es lo que permite ver si la revisión automática viene fallando: cada
+    intento queda anotado con su hora, su gatillo y su resultado.
+    """
+
+    model = Actualizacion
+    template_name = 'refugio/actualizaciones.html'
+    context_object_name = 'actualizaciones'
+    paginate_by = 25
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        refugio = refugio_actual()
+        if refugio:
+            qs = qs.filter(refugio=refugio)
+        if self.request.GET.get('estado') == 'errores':
+            qs = qs.filter(exito=False)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['estado'] = self.request.GET.get('estado', '')
+        ctx['refugio'] = refugio_actual()
+        return ctx
 
 
 class RegistroListView(ShelterMixin, ListView):
@@ -530,7 +635,10 @@ class ImportarView(SuperuserMixin, View):
                 resultado = importar_inscripciones(
                     form.cleaned_data['fuente'].strip(),
                     refugio=form.cleaned_data.get('refugio') or refugio_actual(),
-                    dry_run=form.cleaned_data.get('dry_run', True))
+                    dry_run=form.cleaned_data.get('dry_run', True),
+                    # Sin "reprocesar toda la hoja", solo entran las filas
+                    # que faltan: lo que ya está cargado no se toca.
+                    solo_nuevas=not form.cleaned_data.get('todo', False))
             except FileNotFoundError:
                 messages.error(request, "No se encontró ese archivo.")
             except Exception as exc:  # noqa: BLE001

@@ -252,6 +252,12 @@ CARTO_API_KEY = os.environ.get('CARTO_API_KEY', '')
 # Celery
 from celery.schedules import crontab
 
+# El ritmo de la revisión de las inscripciones NO está acá: lo marca el
+# modelo (el campo `intervalo_actualizacion` de la edición del refugio).
+# El módulo `schedule` no importa modelos a nivel de módulo, así que se
+# puede usar desde acá sin romper el arranque de Django.
+from apps.refugio.schedule import RitmoRefugio
+
 CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://redis:6379/0')
 CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', 'redis://redis:6379/0')
 CELERY_ACCEPT_CONTENT = ['json']
@@ -267,5 +273,9 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'licitaciones.tasks.sync_licitaciones_task',
         'schedule': crontab(hour=12, minute=0),
         'kwargs': {'dias': 7},
+    },
+    'refugio-actualizar-inscripciones': {
+        'task': 'refugio.actualizar_inscripciones',
+        'schedule': RitmoRefugio(),
     },
 }

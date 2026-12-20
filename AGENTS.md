@@ -1130,3 +1130,104 @@ ALLOWED_YEARS = [2019, 2020, 2021, 2022, 2023, 2024, 2025]
 - **Meses:** Enero-Diciembre + "Todo el año"
 - **Regiones Chile:** Arica y Parinacota → Magallanes (16 regiones)
 - **Regiones Argentina:** Buenos Aires, Tucumán, Santa Fe
+
+---
+
+## 17. Bucket de archivos (Railway) y proxy
+
+El proyecto tiene un **bucket de Railway** (`andeschileong-media`, nombre S3 real
+`andeschileong-media-tj5u4b`, región `sjc`, entorno `production`) que es el **espejo de
+`hugo_site/static/`**, con las claves en el prefijo `site/`:
+
+```
+clave = site/<ruta relativa a hugo_site/static/>
+```
+
+Ejemplos: `site/img/actividades/2026/refugio2026.jpeg`, `site/docs/2022/puntoprensa.pdf`,
+`site/img/favicon.ico`.
+
+### El proxy (`apps/bucket`)
+
+El bucket es **privado** (no hay URLs públicas) y el HTML de Hugo queda horneado en el build,
+así que no puede llevar URLs firmadas (expiran). La solución es un proxy en Django:
+
+| URL pública | Clave en el bucket | Quién lo sirve |
+|---|---|---|
+| `/img/<ruta>` | `site/img/<ruta>` | `apps.bucket.views.archivo` |
+| `/docs/<ruta>` | `site/docs/<ruta>` | ídem |
+| `/estudios/<ruta>` | `site/estudios/<ruta>` | ídem |
+
+- El proxy firma la petición (SigV4) con `boto3`, responde en streaming y respeta `Range`
+  (para buscar en los PDF) y `If-None-Match` (responde 304 sin bajar el archivo).
+- **nginx no necesita cambios**: su `try_files $uri $uri/ @django` cae al proxy cuando el
+  archivo no está en el disco.
+- La ruta que llega a Django ya viene decodificada (gunicorn decodifica `PATH_INFO` según
+  PEP 3333), y boto3 percent-encoda la clave al armar la petición. Por eso funciona con los
+  nombres acentuados (`índice3.jpeg`) y con los que tienen espacios (`DNSA GORE.pdf`).
+- Configuración: `settings.py` (`BUCKET_NAME`, `BUCKET_ENDPOINT`, `BUCKET_REGION`,
+  `BUCKET_ADDRESSING_STYLE`), que leen del entorno.
+
+### Estado actual
+
+- **222 objetos** en el bucket (221 del repo + el favicon), verificados contra el inventario.
+- Los servicios `andeschileong-v2` y `Celery worker` tienen las variables `AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY`, `AWS_S3_ENDPOINT_URL`, `AWS_S3_REGION_NAME` y
+  `AWS_STORAGE_BUCKET_NAME`, todas como **referencias** al bucket
+  (`${{andeschileong-media.ACCESS_KEY_ID}}`, etc.). Cambiar las credenciales del bucket no
+  obliga a tocar el repo.
+- Del repo se borró el **carril A** (los archivos referenciados por nombre, 86 archivos): ahora
+  los sirve el proxy. El **carril B** (las carpetas de galería) sigue en el repo, porque
+  `readDir` los lee del disco.
+- `hugo_site/static` quedó con 135 archivos (134 de galería + `andes_logo_bco.png`).
+
+### El emulador local
+
+`docker-compose.dev.yml` levanta un **RustFS** (servidor de objetos compatible con S3) en el
+servicio `bucket`, con los mismos 221 objetos. Las variables `AWS_*` del `web` y del
+`celery-worker` apuntan a `http://bucket:9000`. Para hablar contra el bucket de verdad, sacar
+esas cinco variables del compose.
+
+Consola del emulador: <http://localhost:9001> (`andeschileong` / `andeschileong-local`).
+
+### Cómo se sube y se verifica
+
+```bash
+# credenciales (no se imprimen)
+railway bucket credentials --bucket andeschileong-media --json > /tmp/creds.json
+
+# subida (la clave = site/<ruta>)
+aws s3 sync hugo_site/static s3://<bucket>/site/ \
+  --endpoint-url https://t3.storageapi.dev --exclude ".DS_Store" --no-progress
+
+# contra el emulador local
+aws s3 sync hugo_site/static s3://andeschileong-media/site/ \
+  --endpoint-url http://localhost:9000 --exclude ".DS_Store" --no-progress
+```
+
+El bucket es **privado**: hay que firmar cada petición. El egress **desde** el bucket es gratis;
+el del servicio, no.
+
+### Advertencia: las galerías leen el disco
+
+Los shortcodes `hugo_site/layouts/shortcodes/gallery.html` y `videogallery.html` usan
+`readDir (print "/static" $dir)` sobre el **sistema de archivos**, no sobre el bucket. Por eso
+**las carpetas de galería no se pueden borrar del repo** hasta que el rebuild de Hugo se
+ejecute en el contenedor web y sincronice antes las imágenes desde el bucket.
+
+Y si `gallery_dir` apunta a una carpeta que no existe, **el build de Hugo falla entero**
+(`error calling readDir`), no solo la galería: el sitio se queda sin actividades, noticias ni
+estudios. La ruta se comprueba contra `hugo_site/static/` antes de publicar.
+
+### Archivos de apoyo (en `oc_files/`)
+
+- `prueba_proxy.py` → prueba del proxy (200, `Range`, 304, 404, acentos, espacios). Corre
+  contra el emulador o contra el bucket real, según las variables del entorno.
+- `guia_pruebas_bucket.md` → cómo levantar el emulador, correr las pruebas y probar a mano
+  con curl (incluye la prueba de fuego: subir una imagen y verla sin redeploy).
+- `fase0_inventario/inventario.py` → inventariar los archivos y cruzar todas las rutas
+  referenciadas (layouts, contenido y base de datos). Genera `inventario_static.csv`,
+  `referencias.csv`, `faltantes.txt`, `galerias.txt` y `huerfanos.txt`.
+- `fase0_inventario/regenerar_md.py` → regenerar los `.md` locales desde la base. Los que
+  genera el contenedor Docker son de `root` y no se pueden sobrescribir: hay que desvincularlos
+  antes.
+- `fase0_inventario/informe_fase0.md` → el análisis completo y las decisiones tomadas.

@@ -29,6 +29,11 @@ urlpatterns = [
     path('logout/',
          auth_views.LogoutView.as_view(template_name='accounts/login.html'),
          name='logout'),
+
+    # Bucket de archivos: /img/..., /docs/..., /estudios/...
+    # Va antes de los includes para que ganen estas rutas.
+    path('', include('apps.bucket.urls')),
+
     path('recursos/', views.welcome, name='welcome'),
     path('recursos/ciudadespendientes/', include('ciudadespendientes.urls')),
     path('recursos/licitaciones/', include('licitaciones.urls')),

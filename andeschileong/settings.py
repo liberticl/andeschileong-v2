@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'accounts',
     'apps.mediciones',
     'apps.refugio',
+    'apps.bucket',
     'hugo_edit',
     'licitaciones',
     'emails',
@@ -161,6 +162,15 @@ DECKGL_VERSION = os.environ.get('DECKGL_VERSION', '8.9.*')
 DATA_DIR = os.environ.get('DATA_DIR')
 if (DEBUG):
     ALLOWED_HOSTS = ['*']
+
+# Bucket de archivos (S3-compatible).
+# Las mismas variables sirven para el bucket de Railway y para el emulador
+# local: lo único que cambia es el endpoint y el estilo de direccionamiento.
+BUCKET_NAME = os.environ.get('AWS_STORAGE_BUCKET_NAME') or None
+BUCKET_ENDPOINT = os.environ.get('AWS_S3_ENDPOINT_URL') or None
+BUCKET_REGION = os.environ.get('AWS_S3_REGION_NAME') or 'auto'
+# virtual-host en Railway (Tigris), path en el emulador local
+BUCKET_ADDRESSING_STYLE = os.environ.get('AWS_S3_ADDRESSING_STYLE') or 'auto'
 
 # Email (Gmail SMTP)
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'

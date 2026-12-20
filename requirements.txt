@@ -109,3 +109,4 @@ widgetsnbextension==4.0.13
 xyzservices==2024.4.0
 celery>=5.4,<6.0
 redis>=6.1,<7.0
+boto3==1.45.5

@@ -72,8 +72,8 @@ class AsistenteListView(ShelterMixin, ListView):
     """
     Listado de asistentes.
 
-    La búsqueda es por RUT o correo (las dos cosas que el volunteer
-    tiene a mano) o por nombre.
+    La búsqueda es por folio, RUT o correo (las tres cosas que el volunteer
+    tiene a mano). No por nombre: el nombre se escribe de varias formas.
     """
 
     model = Asistente

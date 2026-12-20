@@ -30,6 +30,10 @@ class StaffMixin(LoginRequiredMixin):
     login_url = '/login/'
 
     def dispatch(self, request, *args, **kwargs):
+        # Sin sesión, primero el login: `AnonymousUser` no es staff y
+        # LoginRequiredMixin se encarga de mandar al formulario.
+        if not request.user.is_authenticated:
+            return super().dispatch(request, *args, **kwargs)
         if not request.user.is_staff:
             return redirect('welcome')
         return super().dispatch(request, *args, **kwargs)
@@ -47,6 +51,9 @@ class ShelterMixin(LoginRequiredMixin):
 
     def dispatch(self, request, *args, **kwargs):
         user = request.user
+        # Sin sesión, primero el login: `AnonymousUser` no tiene `is_shelter`.
+        if not user.is_authenticated:
+            return super().dispatch(request, *args, **kwargs)
         if not (user.is_staff or user.is_shelter):
             return redirect('welcome')
         return super().dispatch(request, *args, **kwargs)
@@ -62,6 +69,9 @@ class SuperuserMixin(LoginRequiredMixin):
     login_url = '/login/'
 
     def dispatch(self, request, *args, **kwargs):
+        # Sin sesión, primero el login (no hay nada que decidir todavía).
+        if not request.user.is_authenticated:
+            return super().dispatch(request, *args, **kwargs)
         if not request.user.is_superuser:
             messages.error(
                 request,
